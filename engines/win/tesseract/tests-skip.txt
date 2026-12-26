@@ -4,7 +4,7 @@
 # Programs of the upstream C++ test suite (tests/test_*.cpp) that are NOT built for Windows.
 # One per line: the program name, then the reason. recipe.py (test_programs, build_tests) reads
 # this file, so the Windows CI skips exactly these and builds and runs every other one
-# (113 of 135 for TesserACT 1.9.1b1). All of them are built and run on Linux, on the same staged tree.
+# (110 of 135 for TesserACT 1.9.1b1). All of them are built and run on Linux, on the same staged tree.
 #
 # Found by cross-compiling every program with MinGW-w64 UCRT GCC 16: these seventeen do not compile,
 # because Windows has no fork() and no waitpid(). What they check (a bad TESSERACT_* value ends the
@@ -37,6 +37,12 @@ test_v18_hooks hands std::filesystem paths to setenv(); its drawing commands are
 # uncaught exception ends the program in its same-file section (T32). The same-file test itself
 # is covered on Windows by the self-test (TS_COMPAT_SELFTEST=1) and by tests/run_tests.sh.
 test_v3_io_seqio std::filesystem::create_symlink always throws on Windows (libstdc++ stub)
+# These compile and link; run under Wine, each failed on something the test itself does, not the engine.
+# test_ledger: 103 of its 106 checks pass, the other three compare a path as text (dir\decisions.tsv with
+# dir/decisions.tsv, which are the same file). test_gapclose_stub: its 14 checks pass, then "rm -rf" fails.
+test_ledger compares paths as text, with \ on one side and / on the other
+test_gapclose_stub makes and removes its folder with "mkdir -p" and "rm -rf" through std::system (cmd.exe)
+test_selfcal deletes a folder while it still holds a file in it open, which Windows refuses
 # Not a test: the helper that tests/test_dev_fork_batch.py drives. It includes
 # src/dev_fork_batch.cpp (fork, signals, /proc), which is not part of the Windows build.
 test_dev_fork_batch helper of tests/test_dev_fork_batch.py; includes src/dev_fork_batch.cpp
