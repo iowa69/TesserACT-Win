@@ -41,7 +41,8 @@
 #include <psapi.h>
 #include <winioctl.h>
 
-#include <sys/resource.h>       // the stub in include/sys
+#include <sys/mman.h>           // the ones in include/sys
+#include <sys/resource.h>
 
 #include <atomic>
 #include <map>
@@ -382,6 +383,60 @@ char* realpath(const char* path, char* resolved) {
     std::memcpy(resolved, s.c_str(), s.size() + 1);
     return resolved;
 }
+
+// ---- setenv, unsetenv -----------------------------------------------------------------------------------------
+// src/rules.cpp switches the rules of the release on by setting their TESSERACT_* variables at the start of
+// main(), before any thread exists; src/envflags.cpp reads them back with getenv() and through environ.
+// The C runtime cannot store an empty value: _putenv_s(name, "") REMOVES the variable. The tests set
+// empty values on purpose (an empty TESSERACT_* value is an error the engine must report), so a
+// one-character value is stored and then shortened in place. getenv() and the environ walk of
+// src/envflags.cpp both read that table, so both see "NAME=".
+int setenv(const char* name, const char* value, int overwrite) {
+    if (!name || !*name || std::strchr(name, '=') || !value) { errno = EINVAL; return -1; }
+    if (!overwrite && std::getenv(name)) return 0;
+    if (*value) return _putenv_s(name, value) == 0 ? 0 : -1;
+    if (_putenv_s(name, "x") != 0) return -1;
+    const size_t n = std::strlen(name);
+    for (char** e = _environ; e && *e; ++e) {
+        if (_strnicmp(*e, name, n) == 0 && (*e)[n] == '=') {
+            (*e)[n + 1] = '\0';
+            return 0;
+        }
+    }
+    errno = ENOENT;
+    return -1;
+}
+
+int unsetenv(const char* name) {
+    if (!name || !*name || std::strchr(name, '=')) { errno = EINVAL; return -1; }
+    return _putenv_s(name, "") == 0 ? 0 : -1;
+}
+
+// ---- memory straight from the system (include/sys/mman.h) -------------------------------------------------------
+// Zeroed pages, given back at once by munmap(): what class Pages of src/counter.cpp asks for. Unlike Linux,
+// Windows promises the memory when it is asked for, so a request that cannot be met fails here and the
+// engine reports that it ran out of memory instead of being stopped later.
+void* mmap(void* address, std::size_t length, int prot, int flags, int fd, long long offset) {
+    if (address || length == 0 || prot != (PROT_READ | PROT_WRITE) || flags != (MAP_PRIVATE | MAP_ANONYMOUS) ||
+        fd != -1 || offset != 0) {
+        errno = EINVAL;
+        return MAP_FAILED;
+    }
+    void* p = VirtualAlloc(nullptr, length, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!p) { errno = ENOMEM; return MAP_FAILED; }
+    return p;
+}
+
+int munmap(void* address, std::size_t) {
+    if (VirtualFree(address, 0, MEM_RELEASE)) return 0;
+    errno = EINVAL;
+    return -1;
+}
+
+// ---- pipe, kill: see section 9 of ts_compat.h --------------------------------------------------------------------
+int pipe(int fds[2]) { return _pipe(fds, 65536, _O_BINARY | _O_NOINHERIT); }
+
+int kill(int, int) { errno = ESRCH; return -1; }        // there is never a child process to stop
 
 // ---- --map-polish -------------------------------------------------------------------------------------------
 std::FILE* ts_compat_popen(const char*, const char*) {

@@ -53,8 +53,11 @@ GUARDS = [
      "ts_compat.h renames this function in util.cpp and ts_compat.cpp supplies the Windows one"),
     ("G4", ENGINE, '"/proc/', 1,
      "the only /proc path left after R1 and R2 is /proc/self/statm in util.cpp, which Windows replaces"),
-    ("G5", ENGINE, "/dev/", 5,
-     "/dev/null appears only in the mapper command lines of mappolish.cpp, which Windows does not run"),
+    # 1.9.1b1: ten in src/mappolish.{cpp,h} (the command lines of the mapper, two of them comments), one in
+    # src/evaluate.cpp ("command -v" for the same mapper), one in src/report_graph.cpp (the drawing command).
+    ("G5", ENGINE, "/dev/", 12,
+     "/dev/null appears only in what is handed to /bin/sh for a read mapper or the drawing command of the graph "
+     "figure; Windows starts neither"),
     ("G6", ENGINE, "popen(", 1,
      "the only pipe is the mapper of --map-polish; ts_compat.h makes it fail with a note about --map-polish"),
     ("G7", ENGINE, "pclose(", 1,
@@ -66,6 +69,24 @@ GUARDS = [
      "POSIX copies, which return 0 on Windows and switch the --max-memory guard off without a word"),
     ("G10", ENGINE, "rename(", 0,
      "rename() onto an existing file fails on Windows; the engine has no such call outside the developer fork batch"),
+    # Stand-ins of ts_compat.h and include/ that fail, or do nothing, on Windows. A new caller must be read:
+    # it may need the real thing.
+    ("G11", ENGINE, "posix_spawn(", 2,
+     "a program is started only by MapperStream::start (the read audit of --evaluate) and by the drawing command of "
+     "the graph figure; include/spawn.h makes both fail with ENOSYS, and neither can change contigs.fasta"),
+    ("G12", ENGINE, "::mmap(", 1,
+     "the only mapping is class Pages of counter.cpp (private, anonymous, zeroed); mmap() in ts_compat.cpp does "
+     "that and nothing else"),
+    ("G13", ENGINE, "setenv(", 1,
+     "rules.cpp sets the rules of the release at the start of main(), before any thread exists"),
+    ("G14", ENGINE, "fcntl(", 1,
+     "the stand-in of ts_compat.h does nothing: it is only asked for close-on-exec on the pipes of the mapper"),
+    ("G15", ENGINE, "waitpid(", 3,
+     "the stand-in in include/sys/wait.h always says that there is no child process: true while G11 holds"),
+    ("G16", ENGINE, "pthread_sigmask(", 1,
+     "signals are blocked only around the pipe that feeds the mapper, which Windows never starts"),
+    ("G17", ENGINE, "sigaction(", 3,
+     "signals are caught only while the drawing command runs, which Windows never starts"),
 ]
 
 

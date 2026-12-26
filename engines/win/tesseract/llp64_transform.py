@@ -14,6 +14,8 @@ tests/*.h). Never run it on the compatibility layer itself: that code needs the 
   code (outside comments and string/char literals)
     long                 -> long long               (not `long long`, not `long double`; this also
                                                      turns `unsigned long` into `unsigned long long`)
+    long(x)  long{x}     -> ts_long64(x)  ts_long64{x}   (a cast written like a call takes a type name of one
+                                                     word only; ts_compat.h declares ts_long64 as `long long`)
     labs/atol/strtol/strtoul/lround/lrint/ldiv/stol/stoul/... when called
                          -> llabs/atoll/strtoll/strtoull/llround/llrint/lldiv/stoll/stoull/...
     LONG_MAX LONG_MIN ULONG_MAX ldiv_t
@@ -61,6 +63,10 @@ TOKEN = re.compile(
 RE_LONG = re.compile(r'(?<!\w)long\b')
 RE_AFTER_LONG = re.compile(r'\s+(?:long|double)\b')         # `long long`, `long double`: leave alone
 RE_BEFORE_LONG = re.compile(r'(?<!\w)long\s+$')              # the second word of `long long`
+RE_CALL = re.compile(r'\s*[({]')                             # `long(x)`, `long{x}`: a cast (or a function type)
+RE_SIGN_BEFORE = re.compile(r'(?<!\w)(?:un)?signed\s+$')     # `unsigned long (*f)()`: never a cast
+#: The one-word name of `long long`, declared in ts_compat.h on both targets.
+ALIAS = "ts_long64"
 RE_FUNC = re.compile(r'\b(' + "|".join(FUNCS) + r')\b(?=\s*\()')
 RE_NAME = re.compile(r'\b(' + "|".join(NAMES) + r')\b')
 # An integer literal with the suffix of `long`: 5L, 5UL, 5LU, in any base and either case.
@@ -117,7 +123,10 @@ def transform(text):
         if RE_BEFORE_LONG.search(masked, max(0, m.start() - 200), m.start()):
             continue
         counts[0] += 1
-        edits.append((m.end(), m.end(), " long"))
+        if RE_CALL.match(masked, m.end()) and not RE_SIGN_BEFORE.search(masked, max(0, m.start() - 200), m.start()):
+            edits.append((m.start(), m.end(), ALIAS))
+        else:
+            edits.append((m.end(), m.end(), " long"))
     for m in RE_FUNC.finditer(masked):
         counts[1] += 1
         edits.append((m.start(1), m.end(1), FUNCS[m.group(1)]))

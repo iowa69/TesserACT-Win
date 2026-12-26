@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
 //
-// ts_compat_tests.cpp -- what only the upstream TEST programs need on Windows: setenv, unsetenv,
+// ts_compat_tests.cpp -- what only the upstream TEST programs need on Windows:
 // mkdtemp, freopen("/dev/null") and a \tmp folder. Linked into the test programs, never into
 // tesseract-asm. Empty on every other platform.
 #include "ts_compat.h"
@@ -19,31 +19,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-
-// The C runtime cannot store an empty value: _putenv_s(name, "") REMOVES the variable. The tests set
-// empty values on purpose (an empty TESSERACT_* value is an error the engine must report), so a
-// one-character value is stored and then shortened in place. getenv() and the environ walk of
-// src/envflags.cpp both read that table, so both see "NAME=".
-int setenv(const char* name, const char* value, int overwrite) {
-    if (!name || !*name || std::strchr(name, '=') || !value) { errno = EINVAL; return -1; }
-    if (!overwrite && std::getenv(name)) return 0;
-    if (*value) return _putenv_s(name, value) == 0 ? 0 : -1;
-    if (_putenv_s(name, "x") != 0) return -1;
-    const size_t n = std::strlen(name);
-    for (char** e = _environ; e && *e; ++e) {
-        if (_strnicmp(*e, name, n) == 0 && (*e)[n] == '=') {
-            (*e)[n + 1] = '\0';
-            return 0;
-        }
-    }
-    errno = ENOENT;
-    return -1;
-}
-
-int unsetenv(const char* name) {
-    if (!name || !*name || std::strchr(name, '=')) { errno = EINVAL; return -1; }
-    return _putenv_s(name, "") == 0 ? 0 : -1;
-}
 
 // The tests pass literal templates such as "/tmp/tesseract-XXXXXX": on Windows that is \tmp on the
 // current drive, which is created here when it is missing. The template cannot grow.

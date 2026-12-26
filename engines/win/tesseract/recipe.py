@@ -69,6 +69,7 @@ TRANSFORM_GLOBS = ("src/*.cpp", "src/*.h", "tests/*.cpp", "tests/*.h")
 #: transformed and its counts are reported, to be added here when that release is pinned.
 LLP64_EXPECTED = {
     "1.6.2": {"files": 38, "type": 280, "func": 38, "literal": 8, "format": 15},
+    "1.9.1b1": {"files": 88, "type": 952, "func": 110, "literal": 34, "format": 34},
 }
 
 #: C-library symbols a Linux build of the staged tree is known to import (see the file's header).
@@ -436,8 +437,8 @@ def new_libc_imports(program: Path, nm: str = "nm") -> Optional[List[str]]:
 
 #: What a program is made of besides the staged upstream tree: the layer and the transformations.
 PORT_SOURCES = ("ts_compat.h", "ts_compat.cpp", "ts_selftest.h", "ts_selftest.cpp", "ts_compat_tests.cpp",
-                "dev_fork_batch_win.cpp", "include/sys/resource.h", "include/sys/wait.h",
-                "llp64_transform.py", "win_rules.py")
+                "dev_fork_batch_win.cpp", "include/poll.h", "include/spawn.h", "include/sys/mman.h",
+                "include/sys/resource.h", "include/sys/wait.h", "llp64_transform.py", "win_rules.py")
 
 
 def port_sources_sha256() -> str:
