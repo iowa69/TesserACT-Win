@@ -158,6 +158,7 @@ def test_the_tool_passes_what_the_program_passes():
     assert assembly == ["asm", "-1", "a", "-2", "b", "-o", "assembly", "-t", str(THREADS), "--no-polish"]
     assert equivalence.RETRY_KMERS == postflight.RETRY_KMERS == settings_map.THIN_DATA_KMERS
     assert equivalence.FIRST_ATTEMPT_DIR == postflight.FIRST_ATTEMPT_DIR
+    assert equivalence.GC_PROFILE == dict(postflight.GC_PROFILE_ENV)
     env = settings_map.engine_environment({"TESSERACT_X": "1", "PATH": "p"}, "sketch")
     ours_env = equivalence.clean_env(dict(equivalence.PROFILE, TESSERACT_P2_DETECT_REPORT="1",
                                           TESSERACT_P2_DETECT_SKETCH="sketch"))
@@ -265,7 +266,8 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
     assert versions.TESSERACT_VERSION in record["versions"]["tesseract-asm"]
     assert versions.SCEPTER_VERSION in record["versions"]["scepter"]
     for name, entry in record["sets"].items():
-        assert entry["problems"] == [] and set(entry["assembly"]) == {"trimmed", "raw"}
+        assert entry["problems"] == [] and set(entry["assembly"]) == {
+            "trimmed", "raw", "polished", "gc_robust"} == {name for name, *_how in equivalence.ASSEMBLIES}
         assert entry["trim"]["exit"] == 0 and entry["trim"]["report"]["missing"] == []
         assert len(entry["trim"]["reads"]["R1"]) == 64 and entry["trim"]["html_written"] is True
         for run in entry["assembly"].values():
@@ -277,9 +279,12 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
             assert all(facts["crlf"] == 0 for facts in run["files"].values())
     # the thin set made the second attempt, and the first one is recorded too
     thin = record["sets"]["very_thin"]["assembly"]["raw"]
-    assert thin["retried"] is True and thin["first_exit"] == 0
+    assert thin["retried"] is True and thin["exits"] == [0, 0] and thin["gc_retried"] is False
     assert "attempt1_default_k/contigs.fasta" in thin["files"]
-    assert record["sets"]["low_depth"]["assembly"]["raw"]["retried"] is False
+    low = record["sets"]["low_depth"]["assembly"]
+    assert low["raw"]["retried"] is False and low["raw"]["exits"] == [0]
+    # the polishing has something to say: the files it alone writes are there
+    assert "base_certainty.tsv" in low["polished"]["files"] or low["polished"]["files"] != low["raw"]["files"]
     # a scaffold gap was written: the two files the engine audit could not cover with its own sets
     assert {"scaffolds.fasta", "scaffolds.agp"} <= set(record["sets"]["low_depth"]["assembly"]["raw"]["files"])
     # NovaSeq read names switch poly-G trimming on; the trimmer had work to do
@@ -299,7 +304,7 @@ def test_compare_catches_a_difference(two_records, tmp_path, what):
     low = record["sets"]["low_depth"]
     if what == "assembly file":
         low["assembly"]["trimmed"]["files"]["contigs.fasta"]["sha256"] = "0" * 64
-        expect = ["low_depth, trimmed reads: contigs.fasta differs"]
+        expect = ["low_depth, trimmed: contigs.fasta differs"]
     elif what == "trimmed reads":
         low["trim"]["reads"]["R2"] = "1" * 64
         expect = ["low_depth: trimmed R2 reads (decompressed) differs"]
@@ -310,10 +315,10 @@ def test_compare_catches_a_difference(two_records, tmp_path, what):
     elif what == "line ends":
         facts = low["assembly"]["raw"]["files"]["scaffolds.agp"]
         facts.update(sha256="4" * 64, crlf=7, bytes=facts["bytes"] + 7)
-        expect = ["low_depth, raw reads: scaffolds.agp differs (one of them has Windows line ends: 0 against 7)"]
+        expect = ["low_depth, raw: scaffolds.agp differs (one of them has Windows line ends: 0 against 7)"]
     elif what == "missing file":
         del low["assembly"]["raw"]["files"]["ends.tsv"]
-        expect = ["low_depth, raw reads: ends.tsv was written only by"]
+        expect = ["low_depth, raw: ends.tsv was written only by"]
     elif what == "missing set":
         del record["sets"]["novaseq"]
         expect = ["read set novaseq is only in"]
@@ -322,7 +327,7 @@ def test_compare_catches_a_difference(two_records, tmp_path, what):
         expect = ["records a run in which an engine failed"]
     elif what == "retry":
         record["sets"]["very_thin"]["assembly"]["raw"]["retried"] = False
-        expect = ["very_thin, raw reads: whether the second attempt for thin data was made differs"]
+        expect = ["very_thin, raw: whether the second attempt for thin data was made differs"]
     else:
         low["input"]["R1"] = "5" * 64
         expect = ["low_depth: the R1 reads that went in (the two runs did not use the same read files) differs"]

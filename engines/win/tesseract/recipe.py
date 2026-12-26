@@ -5,7 +5,9 @@
 Nothing under ``engines/tesseract/upstream`` is edited. The Windows port is
 
   * a compatibility layer in added files: ``ts_compat.h`` (force-included into every source),
-    ``ts_compat.cpp``, ``ts_selftest.cpp``, ``dev_fork_batch_win.cpp``, ``include/sys/*.h``;
+    ``ts_compat.cpp``, ``ts_selftest.cpp``, ``dev_fork_batch_win.cpp``, ``include/``;
+  * exp, log, pow and their like in ``ts_math.cpp``, so that Windows calculates the same last digit
+    as Linux (Linux keeps its C library);
   * two scripted transformations of a staged copy: ``llp64_transform.py`` (every engine-owned
     ``long`` becomes ``long long``) and ``win_rules.py`` (exact-text rules and guards);
   * a manifest (UTF-8 code page, long paths) and a version resource, written here at build time.
@@ -53,7 +55,7 @@ BINARY = "tesseract-asm"
 MODEL_BINARY = "tesseract-model"
 
 #: Sources of the compatibility layer linked into every program, on both targets.
-COMPAT_SOURCES = ("ts_compat.cpp", "ts_selftest.cpp")
+COMPAT_SOURCES = ("ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp")
 #: Windows only: takes the place of ``src/dev_fork_batch.cpp`` (fork, signals, /proc).
 FORK_BATCH_UPSTREAM = "dev_fork_batch.cpp"
 FORK_BATCH_WINDOWS = "dev_fork_batch_win.cpp"
@@ -235,7 +237,10 @@ def ldflags_for(tc: buildlib.Toolchain) -> List[str]:
     the same sha256 in BUILD_INFO.json). A separate ``strip`` would stamp the time back in."""
     flags = buildlib.common_ldflags(tc)
     if tc.target == "windows":
-        flags += ["-s", "-Wl,--no-insert-timestamp"]
+        flags += ["-s", "-Wl,--no-insert-timestamp",
+                  # ts_compat.cpp: every thread starts with 80-bit long double
+                  "-Wl,--wrap=_beginthreadex", "-Wl,--wrap=__imp__beginthreadex",
+                  "-Wl,--wrap=CreateThread", "-Wl,--wrap=__imp_CreateThread"]
     return flags
 
 
@@ -436,7 +441,8 @@ def new_libc_imports(program: Path, nm: str = "nm") -> Optional[List[str]]:
 
 
 #: What a program is made of besides the staged upstream tree: the layer and the transformations.
-PORT_SOURCES = ("ts_compat.h", "ts_compat.cpp", "ts_selftest.h", "ts_selftest.cpp", "ts_compat_tests.cpp",
+PORT_SOURCES = ("ts_compat.h", "ts_compat.cpp", "ts_math.h", "ts_math.cpp", "ts_math_body.h",
+                "ts_math_tables.h", "ts_selftest.h", "ts_selftest.cpp", "ts_compat_tests.cpp",
                 "dev_fork_batch_win.cpp", "include/poll.h", "include/spawn.h", "include/sys/mman.h",
                 "include/sys/resource.h", "include/sys/wait.h", "llp64_transform.py", "win_rules.py")
 

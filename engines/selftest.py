@@ -42,6 +42,10 @@ PLATFORM_ANSWERS: Tuple[Tuple[str, str, str], ...] = (
     ("tesseract-asm", "platform", "names the platform the program was built for"),
     ("tesseract-asm", "sizeof_long", "8 bytes on Linux and 4 on Windows; the source is rewritten to "
                                      "'long long' for that reason, and sizeof_long_long is compared"),
+    ("tesseract-asm", "math_fused", "whether the processor has fused multiply-add; the results are "
+                                    "compared, and they need processors that agree in this"),
+    ("tesseract-asm", "math_difference", "on Linux the results in which this computer's C library differs "
+                                         "from ts_math.cpp; on Windows it must be 0"),
     ("tesseract-asm", "argv_tail", "the command line as the system hands it over"),
     ("tesseract-asm", "thread_stack_4m", "on Linux the deep walk is skipped when the machine gives a "
                                          "thread less than 6 MiB of stack; on Windows it must pass"),

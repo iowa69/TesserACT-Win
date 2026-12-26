@@ -38,6 +38,7 @@
 #  define PSAPI_VERSION 2       // GetProcessMemoryInfo comes from kernel32.dll: no psapi.dll import
 #endif
 #include <windows.h>
+#include <process.h>
 #include <psapi.h>
 #include <winioctl.h>
 
@@ -431,6 +432,73 @@ int munmap(void* address, std::size_t) {
     if (VirtualFree(address, 0, MEM_RELEASE)) return 0;
     errno = EINVAL;
     return -1;
+}
+
+// ---- threads calculate `long double` with 80 bits ----------------------------------------------------------------
+// Windows starts every thread with the floating-point unit set to 53 bits; the start-up code of MinGW-w64
+// sets it to 64 bits, but for the first thread only. The engine adds up long double sums in worker threads
+// (src/one_place.cpp, src/repeat_wiring.cpp, src/resolve_route_density.h), and on Linux those have 64 bits.
+// How a std::thread is started depends on the compiler. winpthreads (MSYS2, the released build) calls
+// _beginthreadex and sets 64 bits itself in the version seen; the "win32" thread model of other cross
+// compilers calls CreateThread and does not. The linker sends both calls here (--wrap in recipe.py), by name
+// and through the import table, so that neither the compiler nor its version matters. The self-test asks a
+// worker thread for its precision (long_double_80_bit_thread) and fails if threads start in a third way.
+extern "C" {
+uintptr_t __real__beginthreadex(void* security, unsigned stack, _beginthreadex_proc_type start, void* arg,
+                                unsigned flags, unsigned* id);
+HANDLE WINAPI __real_CreateThread(LPSECURITY_ATTRIBUTES security, SIZE_T stack, LPTHREAD_START_ROUTINE start, LPVOID arg,
+                                  DWORD flags, LPDWORD id);
+}
+
+namespace {
+template <class Start>
+struct ThreadStart {
+    Start start;
+    void* arg;
+};
+// Returns what the thread has to do and leaves nothing behind.
+template <class Start>
+ThreadStart<Start> withFullPrecision(void* given) {
+    const ThreadStart<Start> now = *static_cast<ThreadStart<Start>*>(given);
+    std::free(given);
+    __asm__ __volatile__("fninit");              // 64-bit precision, round to nearest: as every Linux thread
+    return now;
+}
+unsigned __stdcall startOfBeginThread(void* given) {
+    const auto now = withFullPrecision<_beginthreadex_proc_type>(given);
+    return now.start(now.arg);
+}
+DWORD WINAPI startOfCreateThread(LPVOID given) {
+    const auto now = withFullPrecision<LPTHREAD_START_ROUTINE>(given);
+    return now.start(now.arg);
+}
+template <class Start>
+void* startLater(Start start, void* arg) {
+    void* room = std::malloc(sizeof(ThreadStart<Start>));
+    if (room) *static_cast<ThreadStart<Start>*>(room) = ThreadStart<Start>{start, arg};
+    return room;
+}
+}  // namespace
+
+extern "C" {
+uintptr_t __wrap__beginthreadex(void* security, unsigned stack, _beginthreadex_proc_type start, void* arg, unsigned flags,
+                                unsigned* id) {
+    void* given = startLater(start, arg);
+    if (!given) { errno = EAGAIN; return 0; }
+    const uintptr_t handle = __real__beginthreadex(security, stack, startOfBeginThread, given, flags, id);
+    if (handle == 0) std::free(given);
+    return handle;
+}
+HANDLE WINAPI __wrap_CreateThread(LPSECURITY_ATTRIBUTES security, SIZE_T stack, LPTHREAD_START_ROUTINE start, LPVOID arg,
+                                  DWORD flags, LPDWORD id) {
+    void* given = startLater(start, arg);
+    if (!given) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return nullptr; }
+    HANDLE handle = __real_CreateThread(security, stack, startOfCreateThread, given, flags, id);
+    if (!handle) std::free(given);
+    return handle;
+}
+decltype(&__wrap__beginthreadex) __wrap___imp__beginthreadex = __wrap__beginthreadex;
+decltype(&__wrap_CreateThread) __wrap___imp_CreateThread = __wrap_CreateThread;
 }
 
 // ---- pipe, kill: see section 9 of ts_compat.h --------------------------------------------------------------------

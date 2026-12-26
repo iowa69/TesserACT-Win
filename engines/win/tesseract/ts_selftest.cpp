@@ -13,9 +13,12 @@
 // probes use the very names the engine uses (struct stat, ::stat, fopen, std::ofstream, snprintf,
 // ::environ, localtime_r, realpath, ts::util::*). On Linux they therefore test glibc and the
 // upstream code, on Windows the compatibility layer, and the two outputs can be compared line by
-// line. Lines that differ by design: platform, sizeof_long (8 on Linux, 4 on Windows).
+// line. Lines that differ by design: platform, sizeof_long (8 on Linux, 4 on Windows), math_fused
+// and math_difference.
 #include "ts_selftest.h"
+#include "ts_math.h"
 
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <zlib.h>
@@ -25,6 +28,8 @@
 
 #include <chrono>
 #include <climits>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -167,7 +172,133 @@ void probeFormats() {
     probe("printf_zu_lld", b, std::strcmp(b, "18446744073709551615,-9223372036854775808") == 0);
 }
 
+// ---- mathematical functions: the same last digit on both systems (see ts_math.cpp)
+
+struct Numbers {                                 // the same arguments everywhere, made with + - * / only
+    uint64_t state = 88172645463325252ull;
+    uint64_t next() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return state;
+    }
+    double unit() { return static_cast<double>(next() >> 11) * 0x1p-53; }
+    // What the engine asks for: rates, counts, ratios of counts, log ratios.
+    double argument(int kind) {
+        switch (kind) {
+            case 0: return unit();
+            case 1: return unit() * 1e-6;
+            case 2: return static_cast<double>(next() % 200000) + 1.0;
+            case 3: return static_cast<double>(next() % 5000 + 1) / static_cast<double>(next() % 5000 + 1);
+            case 4: return unit() * 50.0;
+            case 5: return 1.0 + (unit() - 0.5) * 0.2;
+            case 6: return -unit() * 50.0;
+            default: return -unit() * 740.0;
+        }
+    }
+};
+
+struct Digest {
+    uint64_t value = 14695981039346656037ull;    // FNV-1a over the bits of the results
+    void add(uint64_t bits) {
+        for (int i = 0; i < 8; ++i) {
+            value ^= bits >> (8 * i) & 0xff;
+            value *= 1099511628211ull;
+        }
+    }
+    void add(double x) {
+        uint64_t bits;
+        std::memcpy(&bits, &x, sizeof bits);
+        add(bits);
+    }
+    std::string text() const {
+        char b[24];
+        std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(value));
+        return b;
+    }
+};
+
+long long gMathDifference = 0;                   // results in which the C library and ts_math.cpp differ
+
+// One digest for the function the engine calls. `kinds`: how many of the argument kinds it can take.
+void probeFunction(const char* key, double (*volatile called)(double), double (*own)(double), int kinds) {
+    Numbers numbers;
+    Digest digest;
+    for (int i = 0; i < 200000; ++i) {
+        const double x = numbers.argument(i % kinds), y = called(x);
+        digest.add(y);
+        if (std::memcmp(&y, &static_cast<const double&>(own(x)), sizeof y) != 0) ++gMathDifference;
+    }
+    probe(key, digest.text(), true);
+}
+
+bool extendedPrecision() {
+    volatile long double one = 1.0L, small = 0x1p-60L;
+    return one + small != one;
+}
+
+void probeMath() {
+    probe("math_fused", ts_math::hasFused() ? "1" : "0", true);
+    probeFunction("math_exp", ::exp, ts_math::exp, 8);
+    probeFunction("math_exp2", ::exp2, ts_math::exp2, 8);
+    probeFunction("math_expm1", ::expm1, ts_math::expm1, 8);
+    probeFunction("math_log", ::log, ts_math::log, 6);
+    probeFunction("math_log2", ::log2, ts_math::log2, 6);
+    probeFunction("math_log10", ::log10, ts_math::log10, 6);
+    probeFunction("math_log1p", ::log1p, ts_math::log1p, 6);
+    probeFunction("math_erfc", ::erfc, ts_math::erfc, 8);
+    probeFunction("math_lgamma", ::lgamma, ts_math::lgamma, 6);
+    {
+        double (*volatile called)(double, double) = ::pow;
+        float (*volatile calledf)(float) = ::logf;
+        Numbers numbers;
+        Digest powers, floats, widths, sines;
+        for (int i = 0; i < 200000; ++i) {
+            const double x = i % 3 == 0 ? 10.0 : numbers.argument(i % 6);
+            const double e = i % 2 == 0 ? static_cast<double>(static_cast<int>(numbers.next() % 80) - 40)
+                                        : (numbers.unit() - 0.5) * 20.0;
+            const double y = called(x, e), mine = ts_math::pow(x, e);
+            powers.add(y);
+            if (std::memcmp(&y, &mine, sizeof y) != 0) ++gMathDifference;
+            const float s = static_cast<float>(x), z = calledf(s), own = ts_math::logf(s);
+            floats.add(static_cast<double>(z));
+            if (std::memcmp(&z, &own, sizeof z) != 0) ++gMathDifference;
+            // cbrt and sin come from each system's library: their use in the engine is compared
+            // (src/gap_posterior.cpp, src/om2_alloc.cpp).
+            widths.add(static_cast<uint64_t>(std::sqrt(numbers.argument(2)) / std::cbrt(numbers.argument(2))));
+        }
+        for (int i = 0; i < 64; ++i) sines.add(static_cast<uint64_t>(std::fabs(std::sin(static_cast<double>(i + 1))) * 4294967296.0));
+        probe("math_pow", powers.text(), true);
+        probe("math_logf", floats.text(), true);
+        probe("math_cbrt_width", widths.text(), true);
+        probe("math_sin_md5", sines.text(), true);
+    }
+#ifdef _WIN32
+    const bool linked = gMathDifference == 0;    // else the linker took the functions of the C library
+#else
+    const bool linked = true;                    // depends on the C library of this computer
+#endif
+    probe("math_difference", num(gMathDifference), linked, "the engine does not call the functions of ts_math.cpp");
+    bool worker = false;
+    std::thread([&worker] { worker = extendedPrecision(); }).join();
+    probeBool("long_double_80_bit", extendedPrecision());
+    probeBool("long_double_80_bit_thread", worker, "the threads calculate long double with 53 bits");
+}
+
 void probeMemory() {
+    {
+        // a table as src/ asks for it: zeroed and writable, larger than anything the heap holds ready
+        const size_t bytes = static_cast<size_t>(256) << 20;
+        void* p = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        bool ok = p != MAP_FAILED;
+        if (ok) {
+            volatile unsigned char* at = static_cast<unsigned char*>(p);
+            for (size_t i = 0; i < bytes; i += 4096) ok = ok && at[i] == 0;
+            at[bytes - 1] = 7;
+            ok = ok && at[bytes - 1] == 7 && ::munmap(p, bytes) == 0;
+        }
+        probeBool("mmap_zeroed_256m", ok);
+    }
     const long long before = ts::util::currentMemoryBytes();
     // 64 MiB, every page written: resident memory must follow, or the --max-memory guard is blind.
     const size_t size = static_cast<size_t>(64) << 20;
@@ -404,6 +535,7 @@ int selfTest() {
     gAllPassed = true;
     probeTypes();
     probeFormats();
+    probeMath();
     probeMemory();
     probeProcess();
     probeThreadStack();

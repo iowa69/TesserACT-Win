@@ -25,6 +25,7 @@ import importlib.util
 import inspect
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -51,6 +52,7 @@ STAGED_ASM = STAGED_DIR / "tesseract-asm"
 REFERENCE_DIR = REPO / "build" / "engines" / "reference-linux"
 WINDOWS_ASM = REPO / "build" / "engines" / "windows" / "tesseract-asm.exe"
 GEN = REPO / "tests" / "tools" / "gen.py"
+PINNED = versions.TESSERACT_VERSION
 
 #: The twelve programs the port audit found to need fork().
 FORK_TESTS = {
@@ -110,7 +112,10 @@ def test_every_file_of_the_port_carries_the_licence_header():
         if lines and lines[0].startswith("#!"):
             lines = lines[1:]
         assert lines[0].lstrip("/# ") == "SPDX-License-Identifier: MIT", path.name
-        assert lines[1].lstrip("/# ") == "Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin", path.name
+        # the tables of numbers are Arm's (MIT licence), only their layout is ours
+        owner = "Copyright (c) 2017-2018, Arm Limited." if path.name == "ts_math_tables.h" else \
+            "Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin"
+        assert lines[1].lstrip("/# ") == owner, path.name
 
 
 def test_staging_leaves_upstream_untouched_and_is_idempotent(recipe, tmp_path):
@@ -175,6 +180,15 @@ def _mutations():
         # a call from inside util.cpp would reach the renamed POSIX copy, which answers 0 on Windows
         ("G9", "src/util.cpp", lambda t: t.replace("std::string dirname(", "long long memoryNow() { return currentMemoryBytes(); }\n\nstd::string dirname(")),
         ("G10", "src/gfa.cpp", lambda t: t + '\nstatic void swap() { std::rename("a.tmp", "a.gfa"); }\n'),
+        # calls whose Windows stand-in fails or does nothing: a new caller must be read first
+        ("G5", "src/gfa.cpp", lambda t: t + '\nstatic const char* kSink = "/dev/null";\n'),
+        ("G11", "src/gfa.cpp", lambda t: t + '\nstatic int go() { return posix_spawn(0, "x", 0, 0, 0, 0); }\n'),
+        ("G12", "src/gfa.cpp", lambda t: t + '\nstatic void* map(int fd) { return ::mmap(0, 9, 1, 1, fd, 0); }\n'),
+        ("G13", "src/gfa.cpp", lambda t: t + '\nstatic void set() { setenv("TZ", "UTC", 1); }\n'),
+        ("G14", "src/gfa.cpp", lambda t: t + '\nstatic int lock(int fd) { return fcntl(fd, 6); }\n'),
+        ("G15", "src/gfa.cpp", lambda t: t + '\nstatic int reap() { return waitpid(-1, 0, 0); }\n'),
+        ("G16", "src/gfa.cpp", lambda t: t + '\nstatic void hold() { pthread_sigmask(0, 0, 0); }\n'),
+        ("G17", "src/gfa.cpp", lambda t: t + '\nstatic void trap() { sigaction(2, 0, 0); }\n'),
         ("LLP64", "src/gfa.cpp", lambda t: t + "\nstatic long gExtraCounter = 0;\n"),
         ("raw string", "src/gfa.cpp", lambda t: t + '\nstatic const char* kText = R"(long)";\n'),
     ]
@@ -424,7 +438,7 @@ def test_build_for_linux_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
     compiles = [c for c in cmds if "-c" in c]
     compiled = {Path(c[c.index("-c") + 1]).name: c for c in compiles}
     sources = {p.name for p in (UPSTREAM / "src").glob("*.cpp")}
-    assert set(compiled) == sources | {"ts_compat.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp"}
+    assert set(compiled) == sources | {"ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp"}
     header = str(RECIPE_DIR / "ts_compat.h")
     for name, cmd in compiled.items():
         assert cmd[cmd.index("-include") + 1] == header, name
@@ -438,7 +452,8 @@ def test_build_for_linux_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
         assert "ts_compat.o" in objects and "ts_selftest.o" in objects and "dev_fork_batch.o" in objects
         assert "ts_compat_tests.o" not in objects, "the test shims are not part of a shipped program"
         assert ("main.o" in objects) != ("model_main.o" in objects)
-        assert "-lz" in link and "-static" not in link
+        assert "ts_math.o" in objects, "the self-test compares it with the C library"
+        assert "-lz" in link and "-static" not in link and not [a for a in link if "--wrap" in a]
 
 
 def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
@@ -454,7 +469,7 @@ def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools
     sources = {p.name for p in (UPSTREAM / "src").glob("*.cpp")}
     # the fork batch of upstream is replaced by the stand-in of the port, and only for Windows
     assert set(compiled) == (sources - {"dev_fork_batch.cpp"}) | {
-        "ts_compat.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp", "dev_fork_batch_win.cpp"}
+        "ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp", "dev_fork_batch_win.cpp"}
     for name, cmd in compiled.items():
         for flag in ("-D__USE_MINGW_ANSI_STDIO=1", "-D_FILE_OFFSET_BITS=64", "-I" + str(RECIPE_DIR / "include")):
             assert flag in cmd, (name, flag)
@@ -471,6 +486,10 @@ def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools
         assert sum(name.endswith("_res.o") for name in objects) == 1, "manifest and version resource"
         assert set(buildlib.common_ldflags(tc)) <= set(link)
         assert "-static" in link and "-Wl,--stack,16777216" in link
+        assert "ts_math.o" in objects, "the last digit of log() and its relatives as on Linux"
+        # every thread starts with 80-bit long double, whichever thread library the compiler brings
+        for call in ("_beginthreadex", "__imp__beginthreadex", "CreateThread", "__imp_CreateThread"):
+            assert "-Wl,--wrap=" + call in link, call
     script = (recipe.object_dir(stage) / "res" / "tesseract-asm.rc").read_text(encoding="ascii")
     assert 'VALUE "FileDescription", "TesserACT assembler\\0"' in script
     assert 'VALUE "CompanyName", "IOWA-BioTech\\0"' in script
@@ -561,7 +580,7 @@ def test_build_refuses_a_source_that_is_not_the_pinned_release(recipe, tmp_path,
     out = tmp_path / "out"
     with pytest.raises(buildlib.BuildError) as caught:
         recipe.build(fake_tools("linux"), UPSTREAM, tmp_path / "stage" / "tesseract", out, 4)
-    assert "9.9.9" in str(caught.value) and "1.6.2" in str(caught.value)
+    assert "9.9.9" in str(caught.value) and PINNED in str(caught.value)
     assert not out.exists() or list(out.iterdir()) == []
 
 
@@ -626,6 +645,10 @@ LLP64_CASES = [
     ("std::max<long>(a, 0L)", "std::max<long long>(a, 0LL)"),
     ("std::pair<long,long> p; std::map<long, int> m;", "std::pair<long long,long long> p; std::map<long long, int> m;"),
     ("long long z; unsigned long long w; long double d = 1.0L;", None),
+    # a cast written like a call: "long long(x)" is not C++, so it gets a type name of one word
+    ("x = long(v.size()) + long{3} - long (y);", "x = ts_long64(v.size()) + ts_long64{3} - ts_long64 (y);"),
+    ("std::max(long(a), 0L); f<long>(1); unsigned long (*g)();",
+     "std::max(ts_long64(a), 0LL); f<long long>(1); unsigned long long (*g)();"),
     ("long /* how wide */ long v;", None),
     ("int belong = 0; int longest = 1; int mylong;", None),
     ("// long live the comment, 5L\n/* long 5L %ld */", None),
@@ -727,7 +750,8 @@ def test_llp64_rewrite_leaves_no_plain_long_in_the_staged_tree(recipe, tmp_path)
 # ------------------------------------------------------------------------- the compatibility layer, statically
 
 def test_the_compatibility_header_is_inert_off_windows():
-    """Outside Windows the header may define the two macros of rules R1 and R2 and nothing else."""
+    """Outside Windows the header may define the two macros of rules R1 and R2, the one-word name of
+    the 64-bit integer, and nothing else."""
     text = (RECIPE_DIR / "ts_compat.h").read_text(encoding="utf-8")
     start = text.index("#ifndef _WIN32")
     end = text.index("#else  // _WIN32")
@@ -739,7 +763,8 @@ def test_the_compatibility_header_is_inert_off_windows():
     code = [line for line in text[start:end].splitlines()[1:] if line.strip() and not line.strip().startswith(("#", "//"))]
     assert code == []
     before = [line for line in text[:start].splitlines() if line.strip() and not line.strip().startswith("//")]
-    assert before == ["#pragma once"]
+    # ts_long64: what llp64_transform.py writes for a cast spelled "long(x)"
+    assert before == ["#pragma once", "typedef long long ts_long64;"]
 
 
 @pytest.mark.skipif(os.name == "nt" or shutil.which("g++") is None, reason="needs g++ on a POSIX system")
@@ -747,7 +772,8 @@ def test_the_macros_expand_to_the_upstream_text_on_linux():
     source = 'TS_COMPAT_CMDLINE_STREAM(f);\nbinary_ = digestFile("binary", TS_COMPAT_SELF_EXE, false);\n'
     out = subprocess.run(["g++", "-E", "-P", "-x", "c++", "-include", str(RECIPE_DIR / "ts_compat.h"), "-"],
                          input=source, capture_output=True, text=True, check=True).stdout
-    assert out.split() == ('std::ifstream f("/proc/self/cmdline", std::ios::binary);\n'
+    assert out.split() == ('typedef long long ts_long64;\n'
+                           'std::ifstream f("/proc/self/cmdline", std::ios::binary);\n'
                            'binary_ = digestFile("binary", "/proc/self/exe", false);').split()
 
 
@@ -801,7 +827,8 @@ def test_the_windows_half_of_the_header_never_includes_windows_h():
 def test_manifest_and_version_resource(recipe, tmp_path):
     rc = recipe.write_resource(tmp_path, "tesseract-asm", "TesserACT assembler", versions.TESSERACT_VERSION)
     script = rc.read_text(encoding="ascii")
-    numbers = ",".join((versions.TESSERACT_VERSION.split(".") + ["0"] * 4)[:4])
+    # Windows wants four plain numbers: "1.9.1b1" gives 1,9,1,1 and the text beside them says "1.9.1b1"
+    numbers = ",".join((re.findall(r"\d+", versions.TESSERACT_VERSION) + ["0"] * 4)[:4])
     assert '1 24 "tesseract-asm.manifest"' in script
     assert "FILEVERSION %s\n" % numbers in script and "PRODUCTVERSION %s\n" % numbers in script
     assert 'VALUE "FileDescription", "TesserACT assembler\\0"' in script
@@ -884,7 +911,10 @@ def _built_from_current_sources(recipe, folder: Path, binary: Path, command: str
     assert info["sha256"] == buildlib.sha256(binary), stale
     assert info["upstream_tree_sha256"] == buildlib.tree_sha256(UPSTREAM), stale
     assert info.get("port_sources_sha256") == recipe.port_sources_sha256(), stale
-    assert info["warnings"] == {"own": 0, "upstream": 0}
+    assert info["warnings"]["own"] == 0
+    # 1.9.1b1: a function and two variables nobody uses (repeat_wiring.cpp, end_solver.cpp, route_solution.h);
+    # GCC 16 names all three, GCC 15 only the function. More than these must be read: build/logs/tesseract.
+    assert info["warnings"]["upstream"] <= 3
     return info
 
 
