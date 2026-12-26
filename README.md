@@ -96,10 +96,10 @@ assemble its reads as they are, which is what the `tesseract` command on Linux d
 
 ![The Assembly page](docs/img/3-assembly.png)
 
-The standard settings are the vanilla TesserACT assembly, without the final polishing step,
-and suit most bacterial isolates. Say the genome size if you know it, or leave out very short
-contigs. Assembly mode, scaffolding, polishing and the number of processor threads are under
-**More options**.
+The standard settings are those of the `tesseract` command on Linux, the final polishing
+included, and suit most bacterial isolates. Say the genome size if you know it, or leave out
+very short contigs. Assembly mode, scaffolding, polishing and the number of processor threads
+are under **More options**.
 
 ### 4. Start
 

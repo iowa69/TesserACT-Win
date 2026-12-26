@@ -23,9 +23,9 @@ import time
 import pytest
 
 from tesseract_win import batch, fsutil, osapi, results, settings_map
-from tesseract_win.model import (BatchFinished, BatchProgress, BatchStarted, EndReason, Existing, LogLine,
-                                 Notice, RunConfig, RunStatus, Sample, SampleFinished, SampleStatusChanged,
-                                 StageProgress, StopMode, TrimSettings, Working)
+from tesseract_win.model import (AssemblySettings, BatchFinished, BatchProgress, BatchStarted, EndReason,
+                                 Existing, LogLine, Notice, RunConfig, RunStatus, Sample, SampleFinished,
+                                 SampleStatusChanged, StageProgress, StopMode, TrimSettings, Working)
 
 from .test_sample_run import (THREADS, calls, config_for, make_reads, posix_only, real_engines, set_plan,
                               snapshot, stand_in_engines, tiny_reads)
@@ -964,13 +964,13 @@ def test_a_run_begun_with_an_earlier_version_is_continued_with_its_own_settings(
     for config, name in ((batch.interrupted_run(folder).config, "S02"), (batch.failed_config(folder), "S01")):
         assert [sample.name for sample in config.samples] == [name]
         assert config.trim.to_dict() == OLD_TRIM and config.assembly.to_dict() == OLD_ASSEMBLY
-        assert config.trim != TrimSettings()
+        assert config.trim != TrimSettings() and config.assembly != AssemblySettings(threads=8)
         # The same command as before, the same name for the settings, and words that say what they are.
         assert "--no-polish" in settings_map.tesseract_command("asm", config.assembly, read1="a", read2="b",
                                                                out_dir_name="assembly")
         assert settings_map.settings_fingerprint(config.trim, config.assembly, True) == "s1-66c2249353ac7c9c"
         assert settings_map.describe(config.trim, config.assembly, True) == \
-            "standard and quality trimming, standard assembly, 8 threads"
+            "standard and quality trimming, no polishing, 8 threads"
 
 
 @posix_only

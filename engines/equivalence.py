@@ -20,7 +20,7 @@ assembles the trimmed reads and, separately, the raw reads with the settings pro
 the Ubuntu ``tesseract`` command, including its second attempts for thin data and for GC
 coverage bias. What the standard leaves off is switched on here on purpose: every set is
 trimmed a second time with the quality options and assembled from those reads too, and the
-raw reads are assembled twice more, with the final polishing and with the profile for GC
+raw reads are assembled twice more, without the final polishing and with the profile for GC
 bias on from the start (``TRIMMINGS``, ``ASSEMBLIES``). It records
 a checksum of every output file that does not depend on the run: the decompressed
 trimmed reads, the trimming report without its run-specific fields, and the assembly
@@ -98,9 +98,9 @@ GC_PROFILE = {
 #: The assemblies made of every read set: name, reads, whether the final polishing is on, whether the
 #: GC-robust profile is on from the start. The first two are what the program does by default; the
 #: others reach what a tick or a biased library switches on or off.
-ASSEMBLIES = (("trimmed", "trimmed", False, False), ("raw", "raw", False, False),
-              ("quality", "quality", False, False), ("polished", "raw", True, False),
-              ("gc_robust", "raw", False, True))
+ASSEMBLIES = (("trimmed", "trimmed", True, False), ("raw", "raw", True, False),
+              ("quality", "quality", True, False), ("unpolished", "raw", False, False),
+              ("gc_robust", "raw", True, True))
 
 #: Assembly files that hold nothing of the run that made them (engine audit, section 6.3):
 #: no time, no path, no thread count. These must be the same bytes on Linux and Windows.
@@ -622,7 +622,7 @@ def _contig_headers(path: str) -> List[str]:
 
 
 def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: int, *,
-             polish: bool = False, gc_robust: bool = False) -> dict:
+             polish: bool = True, gc_robust: bool = False) -> dict:
     """One assembly as the program runs it; returns what was written, by checksum."""
     from tesseract_win import postflight         # the rules for a second attempt are the program's own
     remove_tree(work)

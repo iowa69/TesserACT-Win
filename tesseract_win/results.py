@@ -614,8 +614,9 @@ def _settings_then(record: SampleRecord) -> str:
     """How a result with other settings than today's was made, in words.
 
     Its words name what differed from the standard of the version that made it, and that standard
-    can be another one than today's (1.9.2 switched quality trimming off). Words of another version
-    therefore say so: "standard settings" beside "made with different settings" would be a riddle.
+    can be another one than today's (1.9.2 switched quality trimming off and polishing on). Words
+    of another version therefore say so: "standard settings" beside "made with different
+    settings" would be a riddle.
     """
     words = record.settings_text or "other settings"
     if words == STANDARD_SETTINGS:

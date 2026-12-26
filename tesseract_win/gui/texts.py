@@ -349,9 +349,8 @@ ASSEMBLY_HOVER: Dict[str, str] = {
         "Uses the read pairs to put contigs in order and to close the gaps between them. "
         "Leave it on.",
     "polish":
-        "Corrects small errors in the finished sequence, using the reads. The tesseract command "
-        "on Linux does it as a standard; here it is done only when you tick it, and takes a "
-        "little longer.",
+        "Corrects small errors in the finished sequence, using the reads. Leave it on: it takes "
+        "only seconds, and the tesseract command on Linux does it too.",
     "force":
         "Assembles a sample even when the check of its read files (complete, valid and "
         "matching) fails. Tick it only if you are sure the check is wrong for your data, "

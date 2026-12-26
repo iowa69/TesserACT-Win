@@ -171,12 +171,13 @@ def test_the_tool_passes_what_the_program_passes():
     assert equivalence.PROFILE == dict(settings_map.PROFILE_ENVIRONMENT)
     assembly = settings_map.tesseract_command("asm", model.AssemblySettings(threads=THREADS), read1="a", read2="b",
                                               out_dir_name="assembly")
-    assert assembly == ["asm", "-1", "a", "-2", "b", "-o", "assembly", "-t", str(THREADS), "--no-polish"]
-    # What the program does by default is assembled first; the rest switches on what the default does
-    # not reach.
-    assert equivalence.ASSEMBLIES[:2] == (("trimmed", "trimmed", False, False), ("raw", "raw", False, False))
-    assert ("quality", "quality", False, False) in equivalence.ASSEMBLIES
-    assert ("polished", "raw", True, False) in equivalence.ASSEMBLIES
+    assert assembly == ["asm", "-1", "a", "-2", "b", "-o", "assembly", "-t", str(THREADS)]
+    # What the program does by default is assembled first, polishing included; the rest switches on (or
+    # off) what the default does not reach.
+    assert model.AssemblySettings().polish is True
+    assert equivalence.ASSEMBLIES[:2] == (("trimmed", "trimmed", True, False), ("raw", "raw", True, False))
+    assert ("quality", "quality", True, False) in equivalence.ASSEMBLIES
+    assert ("unpolished", "raw", False, False) in equivalence.ASSEMBLIES
     assert equivalence.RETRY_KMERS == postflight.RETRY_KMERS == settings_map.THIN_DATA_KMERS
     assert equivalence.FIRST_ATTEMPT_DIR == postflight.FIRST_ATTEMPT_DIR
     assert equivalence.GC_PROFILE == dict(postflight.GC_PROFILE_ENV)
@@ -288,7 +289,7 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
     assert versions.SCEPTER_VERSION in record["versions"]["scepter"]
     for name, entry in record["sets"].items():
         assert entry["problems"] == [] and set(entry["assembly"]) == {
-            "trimmed", "raw", "quality", "polished", "gc_robust"} == {
+            "trimmed", "raw", "quality", "unpolished", "gc_robust"} == {
                 name for name, *_how in equivalence.ASSEMBLIES}
         for trimming in ("trim", "quality_trim"):
             assert entry[trimming]["exit"] == 0 and entry[trimming]["report"]["missing"] == []
@@ -474,7 +475,7 @@ def test_run_never_leaves_the_record_of_another_run(tmp_path, monkeypatch):
     assert record["sets"]["tiny"]["problems"] == ["the trimming 'trimmed' ended with status 3",
                                                   "the trimming 'quality' ended with status 3",
                                                   "the assembly 'raw' ended with status 3",
-                                                  "the assembly 'polished' ended with status 3",
+                                                  "the assembly 'unpolished' ended with status 3",
                                                   "the assembly 'gc_robust' ended with status 3"]
     problems, _ = equivalence.compare_records(record, record)
     assert any("records a run in which an engine failed" in p for p in problems)

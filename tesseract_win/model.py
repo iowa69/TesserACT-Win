@@ -7,8 +7,8 @@ so a name or a default changed here changes it everywhere.
 
 Standard settings are the dataclass defaults. ``TrimSettings()`` removes only what does not
 belong to the genome, adapters and false poly-G tails; ``AssemblySettings()`` is what the
-Ubuntu ``tesseract`` command runs with no options, except that the final polishing step is off
-(the owner's choice for this program; tick it under More options to have it).
+Ubuntu ``tesseract`` command runs with no options, the final polishing included. That command
+does not trim: a sample with Trim unticked gives the same assembly on both systems.
 """
 
 from __future__ import annotations
@@ -193,7 +193,7 @@ class AssemblySettings:
     # --- More options
     mode: str = "standard"                  # one of ASSEMBLY_MODES; not "standard": --mode <mode>
     scaffold: bool = True                   # unticked: --no-scaffold
-    polish: bool = False                    # unticked (the standard here): --no-polish
+    polish: bool = True                     # unticked: --no-polish
     force: bool = False                     # assemble even if the read check fails
     threads: int = field(default_factory=default_threads)
 
