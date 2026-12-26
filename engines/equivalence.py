@@ -17,7 +17,9 @@ Archive over HTTPS and checked against the checksums the archive publishes.
 ``run`` does to every set what the program does to a sample: trims it with the standard
 ticks (one worker thread, so that every figure of the report is reproducible), then
 assembles the trimmed reads and, separately, the raw reads with the settings profile of
-the Ubuntu ``tesseract`` command, including its second attempt for thin data. It records
+the Ubuntu ``tesseract`` command, including its second attempts for thin data and for GC
+coverage bias. The raw reads are assembled twice more, with the final polishing and with
+the profile for GC bias on from the start (``ASSEMBLIES``). It records
 a checksum of every output file that does not depend on the run: the decompressed
 trimmed reads, the trimming report without its run-specific fields, and the assembly
 files listed in ``DETERMINISTIC_FILES``. The record is written whole at the end; a record
@@ -70,7 +72,7 @@ TRIM_FLAGS = ["--no-color", "--no-summary", "--verbose",
               "--cut_tail", "--cut_tail_mean_quality", "10",
               "--qualified_quality_phred", "15", "--unqualified_percent_limit", "40",
               "--n_base_limit", "5", "--average_qual", "15", "--length_required", "50"]
-#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.6.2, "PROFILE").
+#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.1b1, "PROFILE").
 PROFILE = {
     "TESSERACT_P2_LIBGUARD": "1", "TESSERACT_P2_CIRC": "verify", "TESSERACT_P2_SPIKEIN": "1",
     "TESSERACT_P2_ENDS": "1", "TESSERACT_P2_TIPS_LOWERCASE": "1", "TESSERACT_P2_SELF_QA": "1",
@@ -80,11 +82,23 @@ PROFILE = {
 RETRY_KMERS = "21,33,55"
 FIRST_ATTEMPT_DIR = "attempt1_default_k"
 
+#: What the ``tesseract`` command adds to the profile for a library with GC coverage bias.
+GC_PROFILE = {
+    "TESSERACT_EC_RELATIVE": "0.1", "TESSERACT_BUBBLE_RELATIVE": "0.3", "TESSERACT_GC_AWARE_REPEAT": "1",
+    "TESSERACT_CROSS_SOURCE_EXCLUSION": "1", "TESSERACT_SELFCAL": "1",
+}
+#: The assemblies made of every read set: name, reads, whether the final polishing is on, whether the
+#: GC-robust profile is on from the start. The first two are what the program does by default; the
+#: other two reach the parts of the engine that a tick or a biased library switches on.
+ASSEMBLIES = (("trimmed", "trimmed", False, False), ("raw", "raw", False, False),
+              ("polished", "raw", True, False), ("gc_robust", "raw", False, True))
+
 #: Assembly files that hold nothing of the run that made them (engine audit, section 6.3):
 #: no time, no path, no thread count. These must be the same bytes on Linux and Windows.
 #: ``report.json``, ``report.html`` and the log carry times and paths and are not compared.
 DETERMINISTIC_FILES = ("contigs.fasta", "scaffolds.fasta", "scaffolds.agp", "assembly_graph.gfa",
-                       "replicons.tsv", "ends.tsv", "p2_edits.tsv", "p2_self_qa.*")
+                       "replicons.tsv", "ends.tsv", "p2_edits.tsv", "p2_self_qa.*", "thin_contigs.fasta",
+                       "base_certainty.tsv")
 #: Fields of the trimming report that differ between any two runs, with the reason
 #: (scepter audit, section A7). Everything else is reproducible at one worker thread.
 REPORT_RUN_SPECIFIC = {
@@ -598,20 +612,10 @@ def _contig_headers(path: str) -> List[str]:
         return [line.strip().decode("ascii", "replace") for line in handle if line.startswith(b">")]
 
 
-def _retry_needed(out_dir: str, exit_code: int) -> Tuple[bool, str]:
-    """The rule of the tesseract command for its second attempt (tesseract_win.postflight)."""
-    from tesseract_win import postflight
-    decision = postflight.thin_retry_needed(out_dir, exit_code=exit_code, engine_args=(), genome_size_mb=None)
-    return bool(decision), decision.message
-
-
-def _keep_first_attempt(out_dir: str) -> None:
-    from tesseract_win import postflight
-    postflight.keep_first_attempt(out_dir)
-
-
-def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: int) -> dict:
+def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: int, *,
+             polish: bool = False, gc_robust: bool = False) -> dict:
     """One assembly as the program runs it; returns what was written, by checksum."""
+    from tesseract_win import postflight         # the rules for a second attempt are the program's own
     remove_tree(work)
     out = os.path.join(work, "assembly")
     os.makedirs(out)
@@ -619,18 +623,23 @@ def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: 
     if os.path.isfile(sketch):
         extra["TESSERACT_P2_DETECT_REPORT"] = "1"
         extra["TESSERACT_P2_DETECT_SKETCH"] = sketch
-    env = clean_env(extra)
-    base = [asm, "-1", read1, "-2", read2, "-o", "assembly", "-t", str(threads), "--no-polish"]
+    if gc_robust:
+        extra.update(GC_PROFILE)
     log = os.path.join(out, "assembly.log")
+    exits: List[int] = []
+
+    def engine(kmer_args: Sequence[str], profile: Sequence[Tuple[str, str]], _attempt: str) -> int:
+        argv = [asm, "-1", read1, "-2", read2, "-o", "assembly", "-t", str(threads), *kmer_args]
+        exits.append(run_logged(argv if polish else argv + ["--no-polish"], work, clean_env({**extra, **dict(profile)}),
+                                log))
+        return exits[-1]
+
     started = time.monotonic()
-    record: dict = {"exit": run_logged(base, work, env, log), "retried": False}
-    retry, message = _retry_needed(out, record["exit"])
-    if retry:
-        say("      " + message)
-        _keep_first_attempt(out)
-        record["retried"] = True
-        record["first_exit"] = record["exit"]
-        record["exit"] = run_logged(base + ["-k", RETRY_KMERS], work, env, log)
+    attempts = postflight.assemble(out, engine, say=lambda text: say("      " + text))
+    record: dict = {"exit": attempts.exit_code, "exits": exits, "retried": attempts.retried,
+                    "gc_bias": attempts.gc_bias, "gc_retried": attempts.gc_retried}
+    if attempts.thin_failed or attempts.gc_failed:       # the program keeps the first assembly; here it is a failure
+        record["exit"] = next(status for status in exits if status != 0)
     record["seconds"] = round(time.monotonic() - started, 1)
     record["written"] = _listing(out)
     record["files"] = {name: _file_facts(os.path.join(out, name)) for name in record["written"]
@@ -763,20 +772,24 @@ def cmd_run(args) -> int:
                 % (trimmed["after_reads"] or 0, trimmed["before_reads"] or 0,
                    trimmed["polyg_trimmed_reads"], trimmed["seconds"]))
         result["assembly"] = {}
-        for what, pair in (("trimmed", outputs), ("raw", (read1, read2))):
-            if what == "trimmed" and trimmed["exit"] != 0:
+        for what, reads, polish, gc_robust in ASSEMBLIES:
+            if reads == "trimmed" and trimmed["exit"] != 0:
                 continue
-            done = assemble(asm, sketch, pair[0], pair[1], os.path.join(folder, what), threads)
+            pair = outputs if reads == "trimmed" else (read1, read2)
+            done = assemble(asm, sketch, pair[0], pair[1], os.path.join(folder, what), threads,
+                            polish=polish, gc_robust=gc_robust)
             result["assembly"][what] = done
             if done["exit"] != 0:
                 ok = False
-                result["problems"].append("the assembly of the %s reads ended with status %d" % (what, done["exit"]))
-                say("  FAILED: the assembly of the %s reads ended with status %d\n%s"
+                result["problems"].append("the assembly '%s' ended with status %d" % (what, done["exit"]))
+                say("  FAILED: the assembly '%s' ended with status %d\n%s"
                     % (what, done["exit"], done.get("log_tail", "")))
             else:
-                say("  %-7s reads  %d contigs, %d files recorded%s  (%.1f s)"
+                say("  %-9s      %d contigs, %d files recorded%s%s  (%.1f s)"
                     % (what, done["contigs"], len(done["files"]),
-                       ", second attempt with k = %s" % RETRY_KMERS if done["retried"] else "", done["seconds"]))
+                       ", second attempt with k = %s" % RETRY_KMERS if done["retried"] else "",
+                       ", second attempt for GC bias %sx" % done["gc_bias"] if done["gc_retried"] else "",
+                       done["seconds"]))
         if not args.keep:
             remove_tree(folder)
     if not args.keep and not args.work:
@@ -847,10 +860,13 @@ def compare_records(a: dict, b: dict, name_a: str = "A", name_b: str = "B") -> T
 
         for what in sorted(set(sa.get("assembly", {})) | set(sb.get("assembly", {}))):
             xa, xb = sa.get("assembly", {}).get(what, {}), sb.get("assembly", {}).get(what, {})
-            label = "%s, %s reads" % (name, what)
+            label = "%s, %s" % (name, what)
             differ("%s: exit status of the assembler" % label, xa.get("exit"), xb.get("exit"))
             differ("%s: whether the second attempt for thin data was made" % label,
                    xa.get("retried"), xb.get("retried"))
+            differ("%s: the GC coverage bias the engine measured" % label, xa.get("gc_bias"), xb.get("gc_bias"))
+            differ("%s: whether the second attempt for GC bias was made" % label,
+                   xa.get("gc_retried"), xb.get("gc_retried"))
             differ("%s: the files in the assembly folder" % label, xa.get("written"), xb.get("written"))
             fa, fb = xa.get("files", {}), xb.get("files", {})
             for path in sorted(set(fa) | set(fb)):
