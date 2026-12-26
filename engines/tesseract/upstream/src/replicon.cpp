@@ -91,7 +91,8 @@ RepliconAssignment assignReplicons(const std::vector<std::string>& contigs,
                                    const std::vector<char>& layoutMembers,
                                    const OrganismModel& model,
                                    const ContigEndLinks* links,
-                                   bool verbose) {
+                                   bool verbose,
+                                   const ContigEndLinks* circleLinks) {
     RepliconAssignment out;
     const size_t n = contigs.size();
     out.calls.assign(n, RepliconCall{});
@@ -168,6 +169,8 @@ RepliconAssignment assignReplicons(const std::vector<std::string>& contigs,
             const PairEvidence ev = links->circular(static_cast<uint32_t>(i));
             call.circular = ev.consistent >= links->supportFloor();
         }
+        if (!call.circular && circleLinks && circleLinks->usable())
+            call.circular = circleLinks->circular(static_cast<uint32_t>(i)).consistent >= circleLinks->supportFloor();
 
         if (contigs[i].size() < kMinClassifiable) {
             call.basis = "too_short";
@@ -212,7 +215,7 @@ RepliconAssignment assignReplicons(const std::vector<std::string>& contigs,
     }
 
     // ---- propagate class along read pairs -----------------------------------
-    // Most contigs end up unassigned, and they are the short ones: on KP1000, 69 of 103.
+    // Most contigs end up unassigned, and they are the short ones: on one Klebsiella library, 69 of 103.
     // That is a classification failure that precedes grouping, because a contig never
     // called plasmid can never be put on a plasmid. The cause is the same sampling arithmetic
     // that broke co-membership -- one marker per 512 31-mers means a 1 kb contig expects two
@@ -289,7 +292,7 @@ RepliconAssignment assignReplicons(const std::vector<std::string>& contigs,
     // the contig has to be most of the chromosomal sequence in the assembly, not merely
     // some of it.
     //
-    // This must run AFTER class propagation, not before. It first ran before, and KP7 came
+    // This must run AFTER class propagation, not before. It first ran before, and one Klebsiella library came
     // back with an 845 bp contig tagged `_chr_circular`: it was unassigned when the guard
     // looked at it and was propagated to chromosome afterwards, keeping a tag the guard
     // would have removed.

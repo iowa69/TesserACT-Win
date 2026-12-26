@@ -23,6 +23,157 @@ from thousands of closed genomes of the species can lay out your chromosome alon
 conserved gene order of its relatives, joining pieces that short reads alone cannot place.
 Models are optional and used only when you ask.
 
+## What is new in 1.9.1 beta 1
+
+**This is a beta: it is for testing, not for routine diagnostics.** Compare it with 1.7.0 on your
+own data and report what you see. 1.7.0 stays the stable release.
+
+- **The program chooses its rules by itself.** No switch is needed: the 31 settings of this version
+  act on every run, and what they need to know is measured in your own reads. `TESSERACT_RULES=release` turns
+  them all off and gives the behaviour of 1.8.0 beta 2. One rule alone is turned off by its own
+  name, for example `TESSERACT_ONE_PLACE=0`. The list is in [`src/rules.cpp`](src/rules.cpp).
+- **New since 1.9.0 beta 1: a solver for contig ends** (`TESSERACT_END_SOLVER`). Just before the last joining step the program
+  asks once more what follows every contig end. The ways through the graph and the sequenced fragments alone, without the
+  graph, give one probability for every possible neighbour, and "none of them" is always one of the answers. A join is
+  written only at 0.99 or more. When the neighbour is proven but the sequence between is not, `scaffolds.fasta` links the
+  two contigs with N and `contigs.fasta` keeps them apart.
+- **Also new since 1.9.0 beta 1.** The depth of a plasmid that was thinned before the assembly counts all of its reads, and the
+  self-check warns when sequence of very high depth stands only in pieces under 500 bases.
+- **A solver for the knots of the graph** (`TESSERACT_ROUTE_SOLVER`). Where several contigs meet at the
+  same repeats, the solver lists the possible ways through and weighs them with the fragments, the crossing reads
+  and the depth. A way is written only when it is found from both of its ends with a probability of at least 0.99. Where
+  the same pieces could also be joined in another way, the read pairs alone, without the depth, must speak for it too.
+  A stretch that stands twice in a row is written twice; when no fragment spans it, the depth decides how often.
+- **The right letters in repeat copies** (`TESSERACT_COPY_BASES`). A letter that belongs to another
+  copy of a repeat is replaced only when fragments that are tied to the unique sequence beside it refute it by a million
+  to one. In 14 development genomes 16 letters were changed, and none of these changes was wrong.
+- **One measure for joins and fills.** The main new rules count a wrong join as bad as 100 missed ones, so
+  they join only when the reads speak for it by at least 100 to 1. Otherwise the contigs stay apart.
+- **Repeats are solved together** (`TESSERACT_REPEAT_JOINT`). Every repeat with up to 12 entrances
+  becomes a table of which entrance goes with which exit. One model, with numbers learned from your
+  library, is fitted to all tables at once, and an entrance is joined to an exit only at a probability
+  above 100/101.
+- **One molecule, one place** (`TESSERACT_ONE_PLACE`), the last joining step, on the finished contigs. A
+  sequenced fragment that lies in two contigs says that they are neighbours. A join is written when both
+  the neighbour and the sequence between the two contigs are proven, each by 100 to 1. When only the
+  neighbour is proven, the contigs stay apart in `contigs.fasta`, and `scaffolds.fasta` links them with
+  N of the estimated length.
+- **The certainty of every base** (`TESSERACT_BASE_CERTAINTY`). The finished contigs are read against the
+  reads once more. A base that is wrong with a probability of at least 5 %, judged on 3 or more
+  fragments, is written as N. **`contigs.fasta` can therefore hold single N now.** Checked against finished
+  genomes in ten assemblies, 42 of 45 such bases were indeed wrong. No base is replaced by another one in this step.
+  `base_certainty.tsv` lists every base written as N, every other base in doubt and every base without
+  a read, with the most probable base, the probability of an error and the number of fragments.
+- **Gap filling that counts copies** (`TESSERACT_GAPFILL_COPY`). A gap is filled
+  from its own fragments only: one of the two reads must hold a word of 31 bases that occurs once in the whole
+  assembly, beside this gap. All candidate sequences are weighed against each other, also those with
+  one repeat copy more or less. A fill is written at a risk of at most 1 in 101 and never on a single fragment.
+  The rule is first tested on known stretches of your own library, and where it errs there, the gap stays open.
+- **A second organism is kept apart** (`TESSERACT_THIN_ORGANISM`). When the sample holds a second, much thinner organism,
+  its contigs go to `thin_contigs.fasta` instead of `contigs.fasta`, and `SUMMARY.txt` says so. This happens only when it
+  is certain: contigs below a fifth of the main depth, in at least 100 separate parts of the graph, that together hold
+  at least a tenth of the bases of the genome. A plasmid at 0.3 of the main depth stays, and so do closed circles and
+  everything called a plasmid. Nothing is deleted.
+- **Short pieces of repeats** (`TESSERACT_SHORT_PIECES`). Sequence that stands only in pieces too short for a contig is
+  written behind the contigs, marked `_short`, so that a search for a plasmid type or a gene finds it. These records are
+  not counted as contigs and are not part of `scaffolds.fasta`, `replicons.tsv` or the statistics. `--min-contig`
+  leaves them out.
+
+**Known weaknesses.** In a library with strong GC bias and many read errors that repeat at the same place, single bases in
+collapsed repeats can be those of another copy, and the assembly can stay in a few more pieces than with SPAdes.
+With about 25-fold depth or less and short fragments, repeats longer than a fragment can be joined wrongly.
+When no fragment spans a stretch that stands several times in a row, the number of copies is decided by the depth, and it can
+come out too low (two places in K20 of the tables below, where SPAdes makes the same errors).
+Repeat copies that 1.9.0 beta 1 left out are written now; about one letter in 500 there can be that of a sister copy.
+A linear molecule whose two ends repeat each other, as in many phages, is usually marked circular (65 of 70 made-up cases).
+A small plasmid with very many copies can stay open or in two or three pieces; its sequence is there, at very high depth.
+
+### Results
+
+Ten genomes used during the development:
+
+Each cell: SPAdes / this version. Contigs of at least 500 bases, scored with QUAST against the finished genome of the same isolate.
+Hidden length errors: 10 bases or more lost or added inside a contig.
+
+| Genome | Contigs | NGA50 | Misassemblies | Mismatches per 100 kb | Hidden length errors |
+|---|---|---|---|---|---|
+| K1 | 103 / 70 | 179,217 / 239,477 | 1 / 0 | 1.01 / 0.50 | 8 / 2 |
+| K2 | 148 / 88 | 135,648 / 230,968 | 1 / 2 | 3.16 / 2.04 | 10 / 6 |
+| K3 | 75 / 62 | 276,182 / 302,298 | 2 / 0 | 1.57 / 0.20 | 7 / 0 |
+| K4 | 84 / 72 | 270,586 / 291,802 | 1 / 0 | 1.33 / 0.61 | 3 / 0 |
+| K5 | 93 / 61 | 141,964 / 286,323 | 0 / 0 | 6.93 / 5.48 | 13 / 4 |
+| K6 | 146 / 107 | 129,352 / 185,719 | 0 / 1 | 2.28 / 3.42 | 11 / 8 |
+| K7 | 100 / 53 | 159,643 / 378,418 | 0 / 0 | 2.71 / 0.67 | 8 / 5 |
+| K8 | 69 / 38 | 209,763 / 398,376 | 0 / 0 | 0.60 / 0.14 | 8 / 1 |
+| K9 | 114 / 104 | 246,761 / 326,983 | 4 / 1 | 0.46 / 0.04 | 1 / 1 |
+| K10 | 39 / 30 | 468,392 / 468,041 | 0 / 0 | 0.06 / 0.00 | 1 / 0 |
+| all | 971 / 685 | mean 221,750 / 310,840 | 9 / 4 | mean 2.01 / 1.31 | 70 / 27 |
+
+Genomes that were kept aside. They are the same as for 1.9.0, and the new rule was developed without them:
+
+Each cell: SPAdes / this version. Contigs of at least 500 bases, scored with QUAST against the finished genome of the same isolate.
+Hidden length errors: 10 bases or more lost or added inside a contig.
+
+| Genome | Contigs | NGA50 | Misassemblies | Mismatches per 100 kb | Hidden length errors |
+|---|---|---|---|---|---|
+| K11 | 161 / 74 | 185,769 / 203,010 | 0 / 0 | 1.08 / 0.86 | 5 / 7 |
+| K12 | 75 / 64 | 322,481 / 322,490 | 3 / 4 | 1.59 / 1.53 | 0 / 0 |
+| K13 | 114 / 85 | 209,303 / 220,382 | 1 / 0 | 0.76 / 0.43 | 0 / 0 |
+| K14 | 26 / 15 | 739,807 / 764,509 | 0 / 0 | 0.97 / 0.10 | 3 / 0 |
+| K15 | 64 / 39 | 217,329 / 399,857 | 0 / 0 | 0.34 / 0.17 | 10 / 1 |
+| K16 | 54 / 44 | 308,807 / 308,881 | 0 / 0 | 0.04 / 0.05 | 4 / 0 |
+| K17 | 34 / 26 | 407,163 / 714,815 | 0 / 0 | 0.59 / 0.00 | 3 / 1 |
+| K18 | 163 / 162 | 39,242 / 34,210 | 7 / 6 | 6.51 / 4.12 | 4 / 5 |
+| K19 | 18 / 15 | 385,947 / 423,733 | 0 / 0 | 0.25 / 0.00 | 1 / 0 |
+| K20 | 172 / 170 | 69,352 / 53,361 | 6 / 0 | 3.87 / 0.53 | 42 / 7 |
+| K21 | 62 / 49 | 189,803 / 163,253 | 0 / 1 | 1.69 / 0.80 | 5 / 4 |
+| K22 | 190 / 166 | 30,006 / 31,231 | 0 / 0 | 0.44 / 1.76 | 2 / 3 |
+| K23 | 253 / 235 | 114,024 / 114,204 | 0 / 1 | 2.11 / 0.29 | 0 / 0 |
+| all | 1386 / 1144 | mean 247,617 / 288,764 | 17 / 12 | mean 1.56 / 0.82 | 79 / 28 |
+
+## What is new in 1.8.0 beta 2
+
+This is a **beta**: try it, compare it with 1.7.0, and report what you see. 1.7.0 stays the
+stable release.
+
+Beta 2 over beta 1: the gap-nomination step runs in parallel with identical output (about 40%
+less wall time on a nine-library panel), and two statistical certificates now cross single-copy
+tandem repeats that beta 1 left open (`TESSERACT_TANDEM_CERT=0` and `TESSERACT_LOOP_RIVAL=0` turn
+them off and give the beta 1 assembly). The table below was measured with beta 1.
+
+- **GC-biased libraries assemble far more contiguously.** Some libraries (for example NextSeq
+  2x300 with short inserts) sequence GC-rich fragments several times deeper than the rest, which
+  makes error branches and unique GC-rich sequence look like repeats. The run now measures this
+  bias and, when it is 1.8x or more, assembles again with rules that judge branches by local
+  rather than genome-wide depth (`--gc-robust auto`, the default; `off` restores 1.7.0).
+- **Self-calibration** (`--self-calibration auto`, the default). Before a weak branch is
+  removed, the reads that carry it are counted on each strand, and the library's own error model
+  is fitted from its clear cases. One-strand branches are sequencing errors and are removed even
+  when they are fairly deep; branches both strands support are left to the base rules. The fit
+  turns itself off where errors and real sequence do not separate (shallow or strand-skewed
+  reads), and report.json shows the formula it used. In auto mode it runs inside the GC-robust
+  assembly, so the GC bias check is made exactly as without it; `on` uses it in every assembly,
+  `off` never.
+- **Evaluation without a reference** (`--evaluate auto`): every junction a contig crosses is
+  tested against the read pairs (spanning pairs, which side of a repeat the reads enter and
+  leave on), with one integrity verdict in report.html and report.json. Needs minimap2 or bwa.
+- **Assembly graph picture** in report.html (`--graph-figure auto`) when Plastr with its `draw`
+  command is installed; otherwise the report says so in one line.
+- **Decision ledger** (`--ledger`): decisions.tsv records every graph and join decision with the
+  numbers it was taken on.
+
+On two GC-biased *E. coli* NextSeq 2x300 libraries, against 1.7.0 and SPAdes 4.2.0 on the same
+reads (QUAST against a related-strain reference, contigs >= 500 bp):
+
+| library | 1.7.0 N50 / NGA50 | 1.8.0b1 N50 / NGA50 | SPAdes N50 / NGA50 | read-disputed sites, 1.8.0b1 / SPAdes |
+|---|---|---|---|---|
+| E. coli library 1 | 32.8 / 28.4 kb | 88.6 / 86.6 kb | 96.2 / 86.9 kb | 5 / 31 |
+| E. coli library 2 | 36.2 / 33.7 kb | 95.6 / 86.7 kb | 96.2 / 88.5 kb | 9 / 33 |
+
+Every new join was checked against the read pairs and none was contradicted. On the six unbiased
+*Klebsiella*, *A. baumannii* and *Salmonella* libraries tested, the contigs are identical to
+1.7.0.
+
 ## How to install it
 
 With conda (Linux and macOS):
@@ -144,6 +295,11 @@ You do not need to tune anything for the usual cases; `tesseract` adapts to the 
   genome depth are thinned before assembly, so small plasmids are recovered whole;
 - **very thin data** (about 10x): if the standard k-mer sizes assemble almost nothing, it
   retries with smaller ones and says so;
+- **thin data** (8-20x): where a coverage dip breaks the graph, the two dead ends are joined
+  again when read pairs link them, even through a 1-3 base error stub (new in 1.7.0;
+  `TESSERACT_GAPCLOSE=0` turns it off). For still more contiguity on thin data, at the cost
+  of some read-disputed bases, `--help` lists opt-in gap-filler switches
+  (`TESSERACT_GAPFILL_FLOOR1=1`, `TESSERACT_GAPFILL_OVERLAP=1`, ...) and `-c 1`;
 - **unusual libraries** (mate-pair, wrong orientation): detected, and read-pair joins are
   switched off for that run;
 - **PhiX spike-in**: PhiX contigs are labelled `_spikein` so you can remove them.
@@ -160,6 +316,8 @@ You do not need to tune anything for the usual cases; `tesseract` adapts to the 
 | `assembly_graph.gfa` | the assembly graph, for Bandage |
 | `replicons.tsv` | each circular candidate and why it was or was not closed |
 | `ends.tsv` | why each contig ends where it does |
+| `base_certainty.tsv` | every base written as N or in doubt: position, most probable base, probability of an error, fragments (only when there are such bases) |
+| `thin_contigs.fasta` | the contigs of a second, much thinner organism (only when one is certain) |
 | `p2_self_qa.tsv` | how much of the read content made it into the assembly |
 
 Contig names end with what TesserACT knows about them: `_circular` (a closed replicon,

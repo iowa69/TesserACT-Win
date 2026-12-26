@@ -78,11 +78,14 @@ struct EmitBRecords {
     std::string outDir;
     const std::vector<std::string>* seqs = nullptr;    // contigs.fasta records, final
     const std::vector<std::string>* names = nullptr;
+    std::vector<std::string> shortPieces;               // graph pieces written behind them (short_pieces.h)
     std::vector<double> covs;
     const SequenceStore* reads = nullptr;
     InsertModel insert;
     int threads = 1;
     std::vector<Library> libraries;                     // the run's libraries, as loaded into `reads`
+    std::vector<std::string> stretches;                 // sequence up to former tips that a join made interior ...
+    std::vector<size_t>* stretchTips = nullptr;         // ... and their unsupported tips by the raw reads (with the ends audit)
 };
 
 // The input read files in library order, and for each one its (base, stride) in the read store's

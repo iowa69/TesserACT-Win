@@ -9,9 +9,11 @@
 
 #include <sys/stat.h>
 
+#include "rules.h"
 #include "assembler.h"
 #include "defaults.h"
 #include "envflags.h"
+#include "evaluate.h"
 #include "resolve.h"
 #include "version.h"
 #include "kmer.h"
@@ -125,6 +127,23 @@ void usage() {
         "      --no-gfa            skip assembly_graph.gfa\n"
         "      --no-html           skip report.html (report.json is always written)\n"
         "      --unitigs           also write unitigs.fasta (pre-resolution graph)\n"
+        "  Report-only switches, set in the environment and off by default (the tesseract\n"
+        "  command sets them: --ledger, --evaluate, --graph-figure). None changes a contig:\n"
+        "      TESSERACT_LEDGER=1           write decisions.tsv, one row per decision taken on\n"
+        "                                   a graph node or a join, with the numbers behind it\n"
+        "      TESSERACT_EVALUATE=1         evaluate the finished assembly without a reference;\n"
+        "                                   TESSERACT_EVAL_MAPPER=/path/to/minimap2 (or bwa)\n"
+        "                                   names the mapper for its read audit, and\n"
+        "                                   TESSERACT_EVAL_DEPTH=X the read depth it samples\n"
+        "                                   to (default 125; 0 = every read). Writes\n"
+        "                                   evaluation.tsv, evaluation.contigs.tsv,\n"
+        "                                   evaluation.junctions.tsv, evaluation.disputed.tsv,\n"
+        "                                   evaluation.events.tsv, evaluation.linkage.tsv\n"
+        "  The same evaluation on contigs that already exist, from any assembler:\n"
+        "      tesseract-asm evaluate --contigs F [--gfa G] -1 R1 -2 R2 -o DIR [-t N]\n"
+        "      (tesseract-asm evaluate --help)\n"
+        "      TESSERACT_GRAPH_FIGURE_CMD=CMD   draw the graph into report.html and graph.svg:\n"
+        "                                   CMD <gfa> <svg-out> is run after the GFA is written\n"
         "\n"
         "ASSEMBLY\n"
         "  -k, --kmers LIST        comma-separated k values, e.g. 21,33,55,77\n"
@@ -161,30 +180,43 @@ void usage() {
         "  -v, --version           print version\n"
         "  -h, --help              print this message\n"
         "\n"
+        "DEFAULTS (1.7.0)\n"
+        "  1.7.0 turns on the low-depth gap closer: dead ends that read pairs link are joined on\n"
+        "  an exact overlap of >= 10 bp (TESSERACT_GAPCLOSE), also after shedding up to 3\n"
+        "  error-stub bases from each end (TESSERACT_GAPCLOSE_STUB). TESSERACT_GAPCLOSE=0\n"
+        "  restores 1.6.2. Opt-in, for more contiguity on thin data at the cost of some\n"
+        "  read-disputed bases: TESSERACT_GAPFILL_FLOOR1=1 (a gap path seen in one read, checked\n"
+        "  by a 17-mer read vote and a locus check), TESSERACT_GAPFILL_OVERLAP=1 (join linked\n"
+        "  sides that overlap with a few edits), TESSERACT_GAPFILL_MULTIK=1 (retry open gaps at\n"
+        "  k=25 and 21), TESSERACT_GAPFILL_BACKOFF_UNSPANNED=1, TESSERACT_GAPFILL_ORIGINAL=1\n"
+        "  (checks on the reads as sequenced), and -c 1 (keep k-mers seen once).\n"
+        "\n"
         "DEFAULTS (1.4.0)\n"
-        "  1.4.0 makes the misassembly-first configuration of the combo3 campaign (F2) the\n"
+        "  1.4.0 makes the misassembly-first configuration of the 1.4 tuning (F2) the\n"
         "  default. Relative to 1.3.0: --tie-ratio 3.0 (was 1.02); the common-prefix walk at\n"
         "  chain ends is 250 bp (was 3000) and starts only from ends whose body reaches the\n"
         "  insert size; the three fallback joins are withdrawn; a lone join candidate needs\n"
         "  pair support; a repeat that supports every destination loses its votes; the\n"
         "  coverage-dropout bridge is on; and the 21 output-changing defect fixes are on\n"
-        "  (TESSERACT_FIXES), among them the carry-read gate (T01) and the revisit guard (T07).\n"
+        "  (TESSERACT_FIXES), among them the carry-read gate (fix 1) and the revisit guard (fix 7).\n"
         "  Every run prints the values in force on one [defaults] line of its log.\n"
-        "  The cost, measured against the campaign's previous best settings (K2) on two fresh\n"
+        "  The cost, measured against the previous best settings (K2) on two fresh\n"
         "  panels: more contigs (+3.3 per isolate on 140 ESKAPEE isolates; +9.7 mean, +3\n"
         "  median on 82 isolates of 28 other species) and a lower NGA50 (geometric mean\n"
-        "  x0.94 and x0.93). The revisit guard (T07) alone costs NGA50 x0.96 on the\n"
+        "  x0.94 and x0.93). The revisit guard (fix 7) alone costs NGA50 x0.96 on the\n"
         "  development panel and removes no extensive misassembly. On a low-coverage library\n"
-        "  the carry-read gate (T01) can cost genome fraction: -2.6 points on one\n"
+        "  the carry-read gate (fix 1) can cost genome fraction: -2.6 points on one\n"
         "  S. maltophilia isolate (k-mer depth 25), where it removed 15 of 18 misassemblies.\n"
         "\n"
         "REPRODUCING 1.3.0\n"
-        "  TESSERACT_FIXES=0 TESSERACT_COMMON_PREFIX=3000 TESSERACT_PREFIX_MIN_BODY=0 \\\n"
+        "  TESSERACT_RULES=release TESSERACT_FIXES=0 TESSERACT_COMMON_PREFIX=3000 TESSERACT_PREFIX_MIN_BODY=0 \\\n"
         "  TESSERACT_MIN_FALLBACK_DEST=0 TESSERACT_REQUIRE_SUPPORT_SINGLE=0 \\\n"
         "  TESSERACT_EXCLUDE_SHARED_REPEAT_SUPPORT=0 TESSERACT_DROPOUT_BRIDGE=0 \\\n"
+        "  TESSERACT_GAPCLOSE=0 TESSERACT_GAPFILL_BACKOFF_UNSPANNED=0 TESSERACT_GAPFILL_FLOOR1=0 \\\n"
+        "  TESSERACT_GAPFILL_MULTIK=0 TESSERACT_GAPFILL_OVERLAP=0 TESSERACT_GAPFILL_ORIGINAL=0 \\\n"
         "    tesseract-asm --tie-ratio 1.02 ...\n"
         "  One fix alone is turned off with TESSERACT_FIX_<NAME>=0, for example\n"
-        "  TESSERACT_FIX_REVISIT_GUARD=0 (T07) or TESSERACT_FIX_CARRY_READ_GATE=0 (T01).\n"
+        "  TESSERACT_FIX_REVISIT_GUARD=0 (fix 7) or TESSERACT_FIX_CARRY_READ_GATE=0 (fix 1).\n"
         "\n"
         "EXAMPLES\n"
         "  tesseract-asm -1 R1.fq.gz -2 R2.fq.gz -o asm -t 16\n"
@@ -234,6 +266,8 @@ static bool sameFile(const std::string& a, const std::string& b) {
 }
 
 int main(int argc, char** argv) {
+    // One button: the rules of this version act unless the user says otherwise (rules.h).
+    ts::rules::apply();
     // Recorded verbatim so the reports can say what produced them.
     std::string invocation;
     for (int i = 0; i < argc; ++i) {
@@ -250,6 +284,9 @@ int main(int argc, char** argv) {
     bool organismForce = false;   // om2 C3: run an explicit --organism the detection gate refused
 
     if (argc < 2) { usage(); return 1; }
+    // v1.8: `tesseract-asm evaluate ...` scores existing contigs against their reads (the
+    // evaluation module on its own; src/evaluate.h). Nothing below runs for it.
+    if (std::strcmp(argv[1], "evaluate") == 0) return evaluate::cliMain(argc - 1, argv + 1);
 
     auto needValue = [&](int& i, const char* flag) -> const char* {
         if (i + 1 >= argc) {
@@ -439,7 +476,7 @@ int main(int argc, char** argv) {
     // A malformed value (1e9 for an integer, "true" for a switch, -1 for a length) is a
     // hard error here rather than a silent 0 an hour into the run.
     if (env::validateEnvironment(stderr) != 0) return 2;
-    // N9: the gap-flank restore (T03) is only defined together with the polisher's N-skip (T02).
+    // N9: the gap-flank restore (fix 3) is only defined together with the polisher's N-skip (fix 2).
     if (checkFixCoupling(stderr) != 0) return 2;
     // 1.4.0 (RELEASE_PLAN step 3.3): the eight settings whose default changed, as this run
     // resolves them -- defaults, environment and command line, --mode applied -- on every run.
@@ -587,7 +624,7 @@ int main(int argc, char** argv) {
                  st.gcPercent);
 
     if (scaffolded) {
-        // build_v3 (T17 hand-off from G-emit): these rows describe the records contigs.fasta
+        // 1.4-dev (fix 17 hand-off from emission): these rows describe the records contigs.fasta
         // holds -- the scaffolds split at EVERY N-run (report.json scaffold_gaps counts runs of
         // any length) and after the terminal-overlap trim -- not a 10+ N split.
         std::fprintf(stderr,

@@ -7,6 +7,8 @@
 // graph of unitigs into a much smaller set of resolved contigs.
 #pragma once
 
+#include <limits>
+#include <string_view>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -17,6 +19,7 @@
 #include "p2_libguard.h"
 #include "seqio.h"
 #include "resolve_route_density.h"
+#include "rival_cert.h"
 
 namespace ts {
 
@@ -57,7 +60,7 @@ struct ResolveStats {
     size_t scaffoldJoins = 0;
     size_t gapBases = 0;
     InsertModel insert;
-    // T35: the single-copy depth every repeat decision is taken against, the repeat
+    // fix 35: the single-copy depth every repeat decision is taken against, the repeat
     // threshold derived from it, and how it was estimated. `legacyMedian` is the unweighted
     // median over live nodes >= 2k (UnitigGraph::medianCoverage, which is what report.json
     // iterations[].median_coverage shows); `thetaPopulation` counts the nodes the chosen
@@ -72,7 +75,7 @@ struct ResolveStats {
     LibGuardStats libGuard;
 };
 
-// T03 (TESSERACT_FIX_GAP_FLANK): how one scaffold gap must look if it is still OPEN after
+// fix 3 (TESSERACT_FIX_GAP_FLANK): how one scaffold gap must look if it is still OPEN after
 // gap filling. The resolver writes the release layout (`nWritten` Ns standing in for the
 // first k-1 bases of the unitig after the gap), which is what the gap filler needs: its
 // target k-mer then lies in full-depth sequence, and a gap it closes gets those bases back
@@ -100,17 +103,24 @@ void restoreGapFlanks(std::vector<std::string>& seqs, const std::vector<GapFlank
 // --no-resolve), so that each line appears on every run (OBJECTIVE amendment A2).
 void printResolverCountersNotRun();
 
-// Effective state of T03 (combo3 DEFECTS.md): TESSERACT_FIX_GAP_FLANK, else its package alias
+// Effective state of fix 3 (the 1.4 defect list): TESSERACT_FIX_GAP_FLANK, else its package alias
 // TESSERACT_GAP_KEEP_FLANK, else the umbrella TESSERACT_FIXES. The resolver reads the same rule.
 bool gapFlankFixEnabled();
 
-// N9 (combo3 DEFECTS.md; RELEASE_PLAN 1.4.0 step 2). T03 restores the k-1 bases after each
-// open N-gap and writes the estimated gap length; T02 (TESSERACT_FIX_POLISH_SKIP_N) keeps the
-// polisher from overwriting those N-runs. T03 with T02 off is a combination nobody measured
+// N9 (the 1.4 defect list; RELEASE_PLAN 1.4.0 step 2). fix 3 restores the k-1 bases after each
+// open N-gap and writes the estimated gap length; fix 2 (TESSERACT_FIX_POLISH_SKIP_N) keeps the
+// polisher from overwriting those N-runs. fix 3 with fix 2 off is a combination nobody measured
 // (the polisher may turn an asserted-only join into contiguous sequence), so it is refused:
 // prints one error line to `log` and returns 2; returns 0 for every other combination.
 // main() calls it right after validateEnvironment().
 int checkFixCoupling(std::FILE* log);
+
+// v1.8 (R5, TESSERACT_DROPOUT_LOCAL): expectedSingleCopyDepths() of a resolver built quietly on
+// `graph` as it is now, for stages that run before the resolver (the dropout bridge). Costs one
+// pass over the graph (the GC fit); prints nothing. `gcModelApplied`, when given, receives
+// whether the GC model set the values.
+std::vector<double> expectedSingleCopyDepths(const UnitigGraph& graph, const SequenceStore& reads,
+                                             bool* gcModelApplied = nullptr);
 
 class PairedResolver {
 public:
@@ -129,9 +139,13 @@ public:
         exclusiveMarkers_ = m;
         markerDenom_ = denom ? denom : 1;
     }
+    // `quiet` (v1.8, R5): build theta and the repeat thresholds without printing the
+    // [resolver], [gc-repeat] and [gc-fit] lines. For a caller that only wants
+    // expectedSingleCopyDepths(); the runner reads the FIRST gc_bias of a log, which must stay
+    // the one the real resolver prints.
     PairedResolver(const UnitigGraph& graph, const SequenceStore& reads, int threads,
                    int minLinkSupport, double tieRatio, double linkSupportPerX = 0.10,
-                   int minScaffoldSupport = 0);
+                   int minScaffoldSupport = 0, bool quiet = false);
 
     // Anchors reads and accumulates the oriented link support table.
     void buildSupport();
@@ -163,17 +177,33 @@ public:
         haveForcedBounds_ = maxPlausible > minPlausible;
     }
 
+    // Pairs masked whole by DEEP_NORM before the graph was built (deep_norm.h): they cannot be
+    // anchored, and the library guard must not count them against the library.
+    // `mode` = TESSERACT_DEEP_VISIBLE. Unset, the guard divides by every input pair.
+    void setThinnedPairs(size_t n, int mode) { thinnedPairs_ = n; deepVisible_ = mode; }
+
+    // TESSERACT_ROUTE_SOLVER (route_knots.h): walks from one long single-copy unitig to another, each step an oriented
+    // unitig, that are settled before resolve() starts. They are laid into its first chains and stay as they are.
+    void setWalks(std::vector<std::vector<uint64_t>> walks) { walks_ = std::move(walks); }
+
     const ResolveStats& stats() const { return stats_; }
 
     // How each emitted contig walks the graph, in output order.
     const std::vector<ResolvedPath>& paths() const { return paths_; }
 
-    // T03: one record per scaffold gap written by resolve() (empty unless
+    // fix 3: one record per scaffold gap written by resolve() (empty unless
     // TESSERACT_FIX_GAP_FLANK is on). To be applied by restoreGapFlanks() after gap filling.
     const std::vector<GapFlankRecord>& gapFlankRecords() const { return gapFlank_; }
 
     // Fragment-length histogram observed from same-unitig pairs.
     const std::vector<uint64_t>& insertHistogram() const { return insertHistogram_; }
+
+    // v1.8 (R5): per unitig, the single-copy depth the repeat test expects for it: the repeat
+    // threshold over the repeat multiplier, i.e. theta, or theta x the GC model's expectation
+    // where TESSERACT_GC_AWARE_REPEAT applies. Empty when theta is not positive.
+    std::vector<double> expectedSingleCopyDepths() const;
+    // Whether the GC model moved any threshold (the library was judged biased and the flag is on).
+    bool gcModelApplied() const { return gcModelApplied_; }
 
 private:
     const std::unordered_map<uint64_t, uint8_t>* exclusiveMarkers_ = nullptr;
@@ -197,12 +227,17 @@ private:
 
     const UnitigGraph& g_;
     const SequenceStore& reads_;
+    std::vector<std::vector<uint64_t>> walks_;   // setWalks
     int threads_;
     int k_;
     // Anchoring uses a shorter k than the graph: at k=63 a single sequencing
     // error invalidates nearly every k-mer in a 150 bp read, so most reads --
     // including the ones spanning junctions -- would fail to anchor at all.
     int kMap_;
+
+    // v1.8 F2 (TESSERACT_ANCHOR_NONCORE): per unitig, 1 when it is a topological core (both ends
+    // branch, short). Filled by buildSupport() only when the rule is on; empty otherwise.
+    std::vector<char> anchorCoreHint_;
 
     // Anchor k-mer -> (unitig, position, strand flag), packed into 64 bits.
     // A k-mer occurring in more than one place is stored as `kAmbiguous` and
@@ -214,8 +249,40 @@ private:
     using SpanList = std::vector<int32_t>;
     std::unordered_map<uint64_t, std::unordered_map<uint64_t, SpanList>> support_;
 
+    // R2 (TESSERACT_LOOP_RIVAL, TESSERACT_CHAIN_RIVAL; src/rival_cert.h): per unitig, its
+    // same-unitig forward/reverse fragments, sorted. buildSupport() sees these pairs and, in the
+    // release, keeps only their length for the insert model. Filled only when one of the two
+    // rules is on; empty otherwise.
+    std::vector<std::vector<rival::SameFragment>> sameFrags_;
+    std::vector<uint32_t> sameCount_;   // how many per unitig; filled only for the deep pass (TESSERACT_DEEP_PASS)
+
     InsertModel insert_;
-    // combo2/ends: every read's anchor, kept by buildSupport() only when
+public:
+    // v1.8 SC (src/resolve_dm.cpp): what a join decision knows beyond its ledger row, when it knows it
+    // (the entry-to-exit linkage of the weakest core the join crosses, TESSERACT_LINKAGE_VETO).
+    struct JoinAuditExtra {
+        double PP = std::numeric_limits<double>::quiet_NaN();
+        double PA = std::numeric_limits<double>::quiet_NaN();
+        double AP = std::numeric_limits<double>::quiet_NaN();
+        double L = std::numeric_limits<double>::quiet_NaN();
+    };
+private:
+    // TESSERACT_SCAFFOLD_ODDS (src/resolve_odds.cpp, src/join_odds.h): the joins between chain ends (port =
+    // 2 * chain + end) that the release's scaffold rule left open and the calibrated odds accept.
+    // `shared` (per unitig; TESSERACT_DEEP_PASS): copies of it lie in other contigs too. A chain that ends
+    // in one is not joined there, and its depth is not taken for that of a single copy.
+    struct OddsJoin { uint32_t a = 0, b = 0; int gap = 0; int links = 0; double odds = 0; int overlap = 0; };
+    std::vector<OddsJoin> scaffoldOdds(const std::vector<std::vector<uint64_t>>& chains,
+                                       const std::vector<uint32_t>& joinTo, const std::vector<char>& shared) const;
+    // One join decision: the ledger row (with its obj_key) and, under TESSERACT_DM=audit, the matrix
+    // verdict next to it. Replaces ledger::join(k_, ...) at every resolver site; reads only.
+    void ledgerJoin(std::string_view kind, long long fromNode, int fromEnd, long long toNode, int toEnd,
+                    double pairsFrom, double pairsTo, long long bestRival, double rivalPairs,
+                    long long threadReads, std::string_view perSourceSplit, std::string_view decision,
+                    std::string_view reason, const JoinAuditExtra* extra = nullptr) const;
+    // v1.8 SC (src/resolve_dm.cpp): the REPEAT-class audit of one unitig. `repeat` is what isRepeat() said.
+    void auditRepeat(uint32_t u, bool repeat) const;
+    // option package: every read's anchor, kept by buildSupport() only when
     // TESSERACT_PAIR_ANCHORED_PREFIX is set (12 bytes per read); empty otherwise.
     std::vector<Anchor> readAnchors_;
     std::vector<ResolvedPath> paths_;
@@ -226,6 +293,14 @@ private:
     detail::RouteInsertDensity routeDensity_;
     ResolveStats stats_;
     double medianCoverage_ = 0;
+    // Per unitig: the depth above which it counts as a collapsed repeat. kRepeatMultiplier x
+    // theta for every unitig, unless TESSERACT_GC_AWARE_REPEAT fits a GC-dependent
+    // single-copy depth (fitGcAwareRepeatThresholds) on a library with GC coverage bias.
+    std::vector<double> repeatThr_;
+    bool gcModelApplied_ = false;
+    bool quiet_ = false;
+    void fitGcAwareRepeatThresholds();
+    double repeatThresholdOf(uint32_t u) const;
     int minLinkSupport_;
     double tieRatio_;
     double linkSupportPerX_;
@@ -235,6 +310,8 @@ private:
     bool haveForcedBounds_ = false;
     // R2 (p2_libguard.h): set by buildSupport() when the guard fires; the pair support table
     // is then empty, scaffolding is off and no fragment counts as already paired.
+    size_t thinnedPairs_ = 0;    // setThinnedPairs
+    int deepVisible_ = 0;
     bool libGuardFired_ = false;
 };
 

@@ -1,6 +1,6 @@
 // Phase 2, emit-B, feature F2: k-mer self-QA of the assembly against its own raw reads (`self_qa`).
 //
-// A port of the kqa prototype (backward/novel/tools/kqa.cpp; EVAL_PLAN_P2 s6.1 "reference prototypes"),
+// A port of the kqa prototype (kqa.cpp; EVAL_PLAN_P2 s6.1 "reference prototypes"),
 // with kqa's parameters: canonical 31-mers hash-sampled 1 in 8, the contigs.fasta records of at least
 // 500 bp (kqa -m 500), every read base of every input file, PhiX174 (NC_001422.1) as the spike-in
 // reference (kqa -x phix.fa). From one table of sampled k-mers with their read count and assembly
@@ -11,7 +11,7 @@
 //     each as distinct sampled k-mers and as an estimate in bp (k-mers x 8);
 //   * spike-in k-mers (PhiX): reference k-mers, solid in the reads, present in the assembly, copy number.
 // The lost-replicon alarm is EVAL_PLAN_P2 L-SQA-b's frozen rule (kqa "flag A",
-// backward/novel/kqa/lostrep_flagging.txt): missing_bp_est_gt10x >= 1000 bp.
+// lostrep_flagging.txt): missing_bp_est_gt10x >= 1000 bp.
 //
 // The collapsed-repeat and genome-size estimators of kqa are not ported: the novel track measured them
 // as a negative result (genome-size error 2.2 % against 1.2 % for the plain assembly length).
@@ -56,6 +56,8 @@ struct SelfQaResult {
     uint64_t solidBin[kSqaBins] = {0, 0, 0, 0, 0, 0};
     uint64_t missBin[kSqaBins] = {0, 0, 0, 0, 0, 0};
     uint64_t missingBpEst(int b) const { return missBin[b] * kSqaSample; }
+    uint64_t shortHi = 0;             // solid, >10x, held by short records or pieces alone: repeat copies, or a plasmid in crumbs
+    uint64_t shortOnlyBpEst() const { return shortHi * kSqaSample; }
     bool alarm = false;
     std::vector<SqaContig> contigs;
     std::vector<std::pair<uint64_t, uint32_t>> missingHi;    // solid, absent, count/peak >= 3 (sorted)
@@ -71,6 +73,9 @@ public:
     // reference sequences (PhiX174 by default).
     void prepare(const std::vector<std::string>& records, const std::vector<std::string>& names,
                  const std::vector<std::string>& spike);
+    // Sequence that contigs.fasta holds in records the check does not read: those under kSqaMinRecord (prepare() adds
+    // them itself) and the short graph pieces behind the contigs. Their words are not missing; nothing else counts them.
+    void alsoWritten(const std::vector<std::string>& pieces);
     ShardedCountTable& table() { return table_; }
     // Everything after the read pass. `reads`/`readBases` come from the pass statistics.
     SelfQaResult finish(uint64_t reads, uint64_t readBases) const;
@@ -80,6 +85,8 @@ private:
     std::vector<const std::string*> recs_;
     std::vector<std::string> names_;
     std::vector<uint64_t> spike_;
+    std::vector<uint64_t> short_;     // sorted before finish() asks
+    void addShort(const std::string& s);
     uint64_t asmPos_ = 0, asmBases_ = 0;
 };
 

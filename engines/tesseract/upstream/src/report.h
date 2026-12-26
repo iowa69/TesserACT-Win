@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "correct.h"
+#include "evaluate.h"
 #include "gapfill.h"
 #include "mappolish.h"
 #include "organism_join.h"
@@ -122,7 +123,7 @@ struct AssemblyReport {
     // an order across gaps; it adds no assembled sequence. Reporting only the scaffold figure is
     // how a layout change gets read as an assembly improvement, so both travel together
     // everywhere they are shown. (Release 1.3.0 counted the scaffolds split at runs of 10+ N,
-    // before the trim; that described no written file -- G-emit T17.)
+    // before the trim; that described no written file -- emission fix 17.)
     size_t scaffoldGaps = 0;     // number of N-runs of any length (= scaffolds.agp N rows)
     size_t contigPieces = 0;     // contigs.fasta records
     size_t contigN50 = 0;
@@ -154,6 +155,23 @@ struct AssemblyReport {
         double detectBestScore = 0;
         bool provenance = false;
     } p2;
+
+    // v1.8 evaluation (src/evaluate.h), filled by evaluate::run before the reports are written.
+    // Default-constructed (ran = false) unless TESSERACT_EVALUATE=1, and then report.json has no
+    // "evaluation" key and report.html no "Evaluation" section: a flags-off report is the
+    // release's byte for byte.
+    evaluate::Result evaluation;
+
+    // v1.8 SC (src/selfcal.h): the "selfcal" object of report.json and the body of report.html's
+    // "Self-calibration" section. Empty unless TESSERACT_SELFCAL / TESSERACT_STRAND_* ran, and then
+    // no key and no section are written: a flags-off report is the release's byte for byte.
+    std::string selfcalJson;
+    std::string selfcalHtml;
+
+    // v1.8 graph figure (src/report_graph.h): the body of report.html's "Assembly graph" section,
+    // as report_graph::render returned it. Empty unless TESSERACT_GRAPH_FIGURE_CMD is set, and
+    // then no section is written.
+    std::string graphFigureHtml;
 
     // Recomputes the derived summary fields from `contigs`.
     void finalize();
