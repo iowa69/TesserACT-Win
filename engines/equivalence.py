@@ -645,7 +645,8 @@ def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: 
     record["files"] = {name: _file_facts(os.path.join(out, name)) for name in record["written"]
                        if _is_deterministic(name.rsplit("/", 1)[-1])}
     headers = _contig_headers(os.path.join(out, "contigs.fasta"))
-    record["contigs"] = len(headers)
+    record["short_pieces"] = sum(1 for h in headers if h.split()[0].endswith("_short"))
+    record["contigs"] = len(headers) - record["short_pieces"]
     record["first_headers"] = headers[:12]
     if record["exit"] != 0:
         with open(log, "rb") as handle:
@@ -785,8 +786,9 @@ def cmd_run(args) -> int:
                 say("  FAILED: the assembly '%s' ended with status %d\n%s"
                     % (what, done["exit"], done.get("log_tail", "")))
             else:
-                say("  %-9s      %d contigs, %d files recorded%s%s  (%.1f s)"
-                    % (what, done["contigs"], len(done["files"]),
+                say("  %-9s      %d contigs%s, %d files recorded%s%s  (%.1f s)"
+                    % (what, done["contigs"], " and %d short pieces" % done["short_pieces"] if done["short_pieces"] else "",
+                       len(done["files"]),
                        ", second attempt with k = %s" % RETRY_KMERS if done["retried"] else "",
                        ", second attempt for GC bias %sx" % done["gc_bias"] if done["gc_retried"] else "",
                        done["seconds"]))
