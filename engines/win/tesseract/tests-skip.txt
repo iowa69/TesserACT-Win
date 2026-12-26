@@ -4,9 +4,9 @@
 # Programs of the upstream C++ test suite (tests/test_*.cpp) that are NOT built for Windows.
 # One per line: the program name, then the reason. recipe.py (test_programs, build_tests) reads
 # this file, so the Windows CI skips exactly these and builds and runs every other one
-# (47 of 61 for TesserACT 1.6.2). All of them are built and run on Linux, on the same staged tree.
+# (113 of 135 for TesserACT 1.9.1b1). All of them are built and run on Linux, on the same staged tree.
 #
-# Found by cross-compiling every program with MinGW-w64 UCRT GCC 16: these twelve do not compile,
+# Found by cross-compiling every program with MinGW-w64 UCRT GCC 16: these seventeen do not compile,
 # because Windows has no fork() and no waitpid(). What they check (a bad TESSERACT_* value ends the
 # run with status 2; the command line of the built program) is also covered by tests/run_tests.sh.
 test_correction_unique_best fork() and waitpid() through tests/env_reject.h
@@ -21,6 +21,17 @@ test_v3_graph_counter_staging calls fork() and waitpid() itself
 test_v3_graph_joindeadends calls fork() and waitpid() itself
 test_v3_io_cli calls fork(), waitpid() and execv() itself; opens /dev/null
 test_v3_rel_coupling calls fork() and waitpid() itself; opens /dev/null
+test_decision_matrix fork() and waitpid() through tests/env_reject.h
+test_v18_flags fork() and waitpid() through tests/env_reject.h
+test_rules calls fork() and waitpid() itself
+test_spades_engine calls fork() and waitpid() itself; hands std::filesystem paths to open()
+test_v18_figure_safety calls fork() and waitpid() itself, and setpgid() and kill()
+# These three do not compile either: they hand a std::filesystem path, which is wchar_t on Windows, to
+# gzopen(), chmod() or setenv(). They are mostly about a read mapper and a drawing command, which are shell scripts
+# in the tests and which the Windows program never starts (guards G14 to G17).
+test_evaluate hands std::filesystem paths to gzopen(); its read mappers are shell scripts
+test_evaluate_completion hands std::filesystem paths to chmod(); its read mapper is a shell script
+test_v18_hooks hands std::filesystem paths to setenv(); its drawing commands are shell scripts
 # Compiles and links, but cannot finish: std::filesystem::create_symlink is a stub in libstdc++
 # for Windows (it always fails with "function not supported"), the call is not guarded, and the
 # uncaught exception ends the program in its same-file section (T32). The same-file test itself

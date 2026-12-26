@@ -136,7 +136,7 @@ if [ "$PLATFORM" = windows ]; then
     printf '#!/usr/bin/bash\nexec /usr/bin/python3 "$@"\n' > "$WORK/bin/python3"
     chmod +x "$WORK/bin/python3"
     export PATH="$WORK/bin:$PATH"
-    # Seventeen C++ test programs create their folders as "/tmp/...": for a native program
+    # Many C++ test programs create their folders as "/tmp/...": for a native program
     # that is \tmp on the drive it runs from, which must exist.
     drive="$(cygpath -m "$T_STAGE")"; drive="${drive%%:*}"
     DRIVE_TMP="/$(printf '%s' "$drive" | tr 'A-Z' 'a-z')/tmp"

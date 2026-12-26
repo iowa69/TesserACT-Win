@@ -59,8 +59,11 @@ FORK_TESTS = {
     "test_correction_unique_best", "test_envflags", "test_envflags_retrofit", "test_polish_original_quality",
     "test_resolver_coverage_modes", "test_resolver_read_threads", "test_v14_defaults", "test_v3_io_cli",
     "test_v3_rel_coupling", "test_v3_graph_counter_lines", "test_v3_graph_counter_staging",
-    "test_v3_graph_joindeadends",
+    "test_v3_graph_joindeadends", "test_decision_matrix", "test_rules", "test_spades_engine",
+    "test_v18_figure_safety", "test_v18_flags",
 }
+#: Test programs that hand a std::filesystem path to a C function; there the path is wchar_t on Windows.
+PATH_TESTS = {"test_evaluate", "test_evaluate_completion", "test_v18_hooks"}
 
 #: The nine variables the bash ``tesseract`` wrapper sets (its "1.6 profile"); the two detection
 #: variables are added by ``profile_env``.
@@ -862,7 +865,10 @@ def test_the_skip_list_of_the_upstream_cpp_tests(recipe):
     assert set(windows["build"]) == programs - set(skip) and "test_units" in windows["build"]
     assert recipe.test_programs(UPSTREAM, "linux")["skip"] == ["test_dev_fork_batch"]
     # Exactly these: a program added to the list needs its reason here as well.
-    assert set(skip) == FORK_TESTS | {"test_v3_io_seqio", "test_dev_fork_batch"}
+    assert set(skip) == FORK_TESTS | PATH_TESTS | {"test_v3_io_seqio", "test_dev_fork_batch"}
+    for name in PATH_TESTS:
+        text = (UPSTREAM / "tests" / (name + ".cpp")).read_text(encoding="utf-8")
+        assert "std::filesystem" in text and ".c_str()" in text and "/bin/sh" in text, name
     assert "create_symlink" in (UPSTREAM / "tests" / "test_v3_io_seqio.cpp").read_text(encoding="utf-8")
     assert "dev_fork_batch.cpp" in (UPSTREAM / "tests" / "test_dev_fork_batch.cpp").read_text(encoding="utf-8")
 

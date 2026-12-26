@@ -500,6 +500,10 @@ def test_a_second_organism_and_short_pieces(tmp_path):
     assert line(result, "self-check").verdict == "WARN" and "1.5 kb" in line(result, "self-check").message
     assert line(result, "second organism").message.startswith("2 contigs (61 kb) at about ")
     assert (result.facts.second_organism_contigs, result.facts.short_only_kb) == (2, 1.5)
+    for length, verdict in ((999, "OK"), (1000, "WARN")):                # the script's limit, on both sides
+        same = make(tmp_path / str(length), p2_self_qa__tsv=SELF_QA % ("0.998", "45.0", "0", "0")
+                    + "short_only_bp_est_gt10x\t%d\n" % length)
+        assert line(run(same), "self-check").verdict == verdict, length
     # the file alone, or an uncertain call, says nothing
     assert "second organism" not in run(make(tmp_path / "b", thin_contigs__fasta=">t\nAC\n")).text
     assert "second organism" not in run(make(tmp_path / "c", assembly__log=thin.replace("certain=1", "certain=0"),

@@ -46,7 +46,8 @@ TRIM_FLAGS = ["--cut_tail", "--cut_tail_mean_quality", "10", "--qualified_qualit
               "--length_required", "50"]
 #: Assembly outputs that must be the same on both platforms (when written).
 ASSEMBLY_FILES = ["contigs.fasta", "scaffolds.fasta", "scaffolds.agp", "assembly_graph.gfa",
-                  "replicons.tsv", "ends.tsv", "p2_edits.tsv", "p2_self_qa.tsv"]
+                  "replicons.tsv", "ends.tsv", "p2_edits.tsv", "p2_self_qa.tsv", "thin_contigs.fasta",
+                  "base_certainty.tsv"]
 #: Self-test answers that legitimately differ between platforms or machines.
 SELFTEST_FREE = ("platform", "target", "sizeof_long", "exe_path", "work_dir", "argv_tail",
                  "zlib_version", "info_", "ts_compat selftest", "sizeof_stat_size", "sizeof_z_off_t")
