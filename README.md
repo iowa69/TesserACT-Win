@@ -22,8 +22,12 @@ samples as you give it, one after another.
 
 ### [⬇ Download TesserACT-Win for Windows](https://github.com/iowa69/TesserACT-Win/releases/latest/download/TesserACT-Win-win64-portable.zip)
 
-This link always gives the newest version. Older versions and checksums are on the
-[releases page](https://github.com/iowa69/TesserACT-Win/releases).
+This link always gives the newest finished version. Beta versions, older versions and
+checksums are on the [releases page](https://github.com/iowa69/TesserACT-Win/releases).
+
+The program has the version number of the TesserACT inside it: TesserACT-Win 1.9.1b1 runs TesserACT
+1.9.1b1. (Before that it had numbers of its own; 1.9.1b1 follows 0.2.0.) **1.9.1b1 is a beta**: like
+TesserACT 1.9.1b1 itself it is for testing, not for routine diagnostics.
 
 1. **Extract the whole zip** (right-click, *Extract All...*). Do not start the program
    from inside the zip.
@@ -128,8 +132,15 @@ In the results folder:
 | `run_summary.html` | **Start here.** Every sample, what happened, and links. Needs no internet. |
 | `run_summary.tsv` | The same as a table for other software. |
 | `assemblies\` | One FASTA file per sample, named after the sample. |
-| `<sample>\assembly\` | Everything TesserACT writes: `contigs.fasta`, `SUMMARY.txt`, `report.html`, `assembly_graph.gfa` (for Bandage), `assembly_stats.tsv` and more. |
+| `<sample>\assembly\` | Everything TesserACT writes: `contigs.fasta`, `SUMMARY.txt`, `report.html`, `assembly_graph.gfa` (for Bandage), `assembly_stats.tsv` and more. `base_certainty.tsv` lists the bases in doubt, `thin_contigs.fasta` the contigs of a second, much thinner organism; both are there only when there is something to list. |
 | `<sample>\trimming\` | The trimmed reads and the trimming report. |
+
+Behind the contigs, `contigs.fasta` can hold short pieces of repeats, marked `_short`, so that a
+search for a gene or a plasmid type finds them. They are not counted as contigs.
+
+When the reads are thin, or their coverage depends strongly on the GC content, TesserACT assembles
+the sample a second time with other settings and keeps the better assembly. `SUMMARY.txt` says so;
+the first attempt stays in a folder beside it.
 
 The contents of `<sample>\assembly\` are what `tesseract -o` writes on Ubuntu.
 [TesserACT's README](https://github.com/iowa69/TesserACT#the-output) explains each file.

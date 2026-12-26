@@ -280,4 +280,8 @@ jobs:
             echo
             echo "Built by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), which also checked that the Windows engines give byte-identical output to the Linux engines."
           } > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --title "TesserACT-Win ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          # 1.9.1b1, 2.0.0rc1: a beta is marked as such, and the download link of the README stays with the
+          # newest finished version.
+          pre=""
+          case "${GITHUB_REF_NAME#v}" in *[abc]*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" release/* $pre --title "TesserACT-Win ${GITHUB_REF_NAME#v}" --notes-file notes.md

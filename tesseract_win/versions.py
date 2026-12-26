@@ -6,7 +6,10 @@ The engine values are the pins. ``engines/update.py`` rewrites them when a new u
 release is brought in; nothing else should edit them by hand.
 """
 
-APP_VERSION = "0.2.0"
+#: The number of the TesserACT inside, so that users see one number on Linux and on Windows. A
+#: correction of the Windows side alone, with the same engine, adds ".post1", ".post2" and so on:
+#: 1.9.1b1 < 1.9.1b1.post1 < 1.9.1b2 < 1.9.1. (Up to 0.2.0 the program had numbers of its own.)
+APP_VERSION = "1.9.1b1"
 
 #: Pinned TesserACT release (engine ``tesseract-asm``), its tag and commit.
 TESSERACT_VERSION = "1.9.1b1"

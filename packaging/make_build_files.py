@@ -12,6 +12,7 @@ Needs Pillow (a build-time tool only; the program itself does not use it).
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +26,9 @@ ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
 def version_tuple(text: str):
-    parts = [int(p) for p in text.split(".")[:4] if p.isdigit()]
+    # the four numbers Windows shows; "1.9.1b1" gives 1.9.1.1, as for the engine, and the
+    # text beside them says "1.9.1b1"
+    parts = [int(p) for p in re.findall(r"\d+", text)[:4]]
     return tuple(parts + [0] * (4 - len(parts)))
 
 

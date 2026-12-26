@@ -581,11 +581,13 @@ def same_reads(recorded: Sequence[Tuple[str, int]], current: Sequence[Tuple[str,
 
 
 def _version_tuple(text: str) -> Tuple[int, ...]:
-    parts = []
-    for piece in text.split("."):
-        digits = "".join(ch for ch in piece if ch.isdigit())
-        parts.append(int(digits) if digits else 0)
-    return tuple(parts)
+    """A version that can be compared: 1.6.2 < 1.9.1a2 < 1.9.1b1 < 1.9.1b1.post1 < 1.9.1rc1 < 1.9.1."""
+    match = re.match(r"\s*v?(\d+(?:\.\d+)*)(?:(a|b|rc)(\d+))?(?:\.post(\d+))?", text)
+    if not match:
+        return (0,)
+    numbers = [int(piece) for piece in match.group(1).split(".")][:4]
+    stage = {"a": 0, "b": 1, "rc": 2}.get(match.group(2) or "", 3)
+    return tuple(numbers + [0] * (4 - len(numbers)) + [stage, int(match.group(3) or 0), int(match.group(4) or 0)])
 
 
 def _engine_difference(record: SampleRecord) -> str:

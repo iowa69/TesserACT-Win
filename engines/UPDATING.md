@@ -21,6 +21,8 @@ python engines/update.py tesseract --from ~/Downloads/TesserACT-1.7.0.tar.gz --v
 python engines/update.py scepter   --from ~/src/fastplus                    --version 1.2.0 --commit <commit> --dry-run
 ```
 
+A version may be a pre-release, written as upstream writes it: `1.9.1b1`, `2.0.0rc1`.
+
 `--from` is a folder or an archive (`.tar.gz`, `.tgz`, `.tar`, `.zip`). With `--dry-run`
 everything happens in a temporary copy of the project and the report is the one the real
 run would print. Read it to the end: it finishes with **"What a person must look at now"**.
@@ -56,7 +58,7 @@ To go back to the release you had, give the kept tree to the same command, with 
 version and commit (`git diff tesseract_win/versions.py` shows them):
 
 ```
-python engines/update.py tesseract --from build/update/tesseract/upstream-before --version 1.6.2 --commit <old commit>
+python engines/update.py tesseract --from build/update/tesseract/upstream-before --version 1.7.0 --commit <old commit>
 ```
 
 What is copied is the release and nothing else: `.git`, object files, and at the top of
@@ -67,11 +69,11 @@ the source a `build` folder and built programs are left out.
 | The report says | What it means | What to do |
 |---|---|---|
 | `FAILED staging and the scripted Windows changes stopped` with `rule R1`/`R2` or `T1` | Upstream changed a line that the port rewrites. | Read the new code at that place. If Windows still needs the change, correct the exact text in `engines/win/tesseract/win_rules.py` (or `engines/win/scepter/transform.py`). If upstream fixed it themselves, remove the rule. |
-| `FAILED ...` with `guard G...` and a count | Something the port relies on appears more or less often: a new `/proc` or `/dev` path, a new pipe, a new call inside `util.cpp`. | Read each new place the message lists. Cover it in the compatibility layer if Windows needs it, then correct the expected count in `win_rules.py`. |
+| `FAILED ...` with `guard G...` and a count | Something the port relies on appears more or less often: a new `/proc` or `/dev` path, a new pipe, a new call inside `util.cpp`, a new place that starts a program, maps memory, sets a variable of the environment or handles a signal (G11 to G17: the Windows stand-ins of these calls fail, or do nothing). | Read each new place the message lists. Cover it in the compatibility layer if Windows needs it, then correct the expected count in `win_rules.py`. |
 | `FAILED ...` scepter, `long` / `fseek` / `%ld` at a file and line | New code that assumes a 64-bit `long`, which is 32 bits on Windows. | If the line is safe, add it to the reviewed lines of `transform.py` with the reason; if not, add a transformation. |
 | `LLP64 rewrite ... changed ... but ... is pinned` or the item "record what the 64-bit rewrite found" | The number of `long` rewrites is new for this release. | Add the printed counts to `LLP64_EXPECTED` in `engines/win/tesseract/recipe.py`. A big jump means new arithmetic to read (audit `engine-port.md`, section 2). |
 | `LOOK the tesseract script is not the one the Python port matches` | The bash script changed. The list names each section, shows the lines, and says which file of `tesseract_win/` follows that section. | Bring `readcheck.py` / `postflight.py` / `settings_map.py` in line, then replace the evidence as `tests/parity/README.md` says ("A new upstream release"). Until then `pytest -m parity` fails, on purpose. A change in the version line or in comments needs only the new evidence. |
-| `LOOK the Linux program imports C-library functions it did not import before` | A new dependency on the operating system or on the math library. | For each name: does MinGW-w64 have it, or must `ts_compat.h` supply it? For `exp`, `log`, `pow`, `sin`: can the result reach `contigs.fasta` (audit `engine-port.md`, section 6.2)? Then add the name to `engines/win/tesseract/libc_imports.txt`. |
+| `LOOK the Linux program imports C-library functions it did not import before` | A new dependency on the operating system or on the math library. | For each name: does MinGW-w64 have it, or must `ts_compat.h` supply it? For `exp`, `log`, `pow`, `sin`: Windows and Linux round the last digit differently, so a function whose result the engine compares or adds up needs its own version in `engines/win/tesseract/ts_math.cpp`, a line in the self-test and one in `tests/test_ts_math.py`. Then add the name to `engines/win/tesseract/libc_imports.txt`. |
 | `FAILED the changed source does not build on Linux` | A scripted change no longer fits, or new code uses a name the compatibility header redefines (`stat`, `environ`, `fclose`, `main` ...). | The compiler message names the line. Correct `engines/win/<engine>/`. |
 | `FAILED the list of C++ tests left out on Windows no longer fits` | Upstream removed a test that `tests-skip.txt` names. | Remove it from `engines/win/tesseract/tests-skip.txt`. |
 | "the new C++ test ... uses fork()" | It cannot be built for Windows. | Add it to `tests-skip.txt` with the reason. |
@@ -92,6 +94,10 @@ The command cannot see these:
 - New options worth offering on the Trimming or Assembly page (decisions D5 and D6 of the
   plan say what version 1 offers).
 - `NOTICE` and `packaging/`: the engine versions and licences shown to the user.
+- `APP_VERSION` in `tesseract_win/versions.py` and the version in `CITATION.cff`: the program
+  carries the version number of the TesserACT inside it; when only the Windows side changes, it
+  adds `.post1`, `.post2` and so on (`1.9.1b1.post1`), which sorts after the same version and
+  before the next one. The tag is `v` and that number.
 
 ## 6. Test here
 
@@ -102,13 +108,17 @@ bash engines/ci/run_upstream_suites.sh linux
 python -m pytest -q
 ```
 
+The Windows half can be compiled on Linux as well, which finds most mistakes before a push:
+`python engines/build.py --target windows --cxx x86_64-w64-mingw32-g++` with GCC 13 or newer for
+UCRT (conda-forge has one). Wine then runs the self-test. Neither replaces the run on Windows.
+
 `run_upstream_suites.sh` runs the engines' own tests on the changed source. A failure there
 on Linux means a Windows change altered the engine: that must never be accepted.
 
 ## 7. Push: CI proves the result
 
 ```
-git add -A && git commit -m "TesserACT 1.7.0" && git push
+git add -A && git commit -m "TesserACT 1.7.0" && git push   # any branch: the pipeline runs on every one
 ```
 
 The Build workflow then, with no further action:
@@ -121,6 +131,9 @@ The Build workflow then, with no further action:
    identical, byte for byte (`engines/equivalence.py`); run the workflow by hand with
    "real isolate" ticked, or push a tag, to include the real isolate as well;
 5. freezes the program and runs its example.
+
+A tag `v*` that equals `APP_VERSION` also publishes the zip, a beta as "pre-release", so that
+the download link of the README stays with the newest finished version.
 
 The update is finished when that run is green. If step 4 shows a difference, the report
 names the read set and the file: that is a real difference between the Linux and the

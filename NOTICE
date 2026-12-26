@@ -16,6 +16,16 @@ scepter (the read trimmer, engines\scepter.exe)
   Source as built: engines/scepter/upstream in this repository, unmodified, with the
   Windows compatibility layer in engines/win/scepter.
 
+Mathematical functions (engines/win/tesseract/ts_math*, linked into tesseract-asm.exe)
+  exp, exp2, log, log2, pow and logf after Arm's "optimized routines", in the copy of the
+  musl C library 1.2.5. Copyright (c) 2017-2018, Arm Limited. MIT licence.
+  https://github.com/ARM-software/optimized-routines
+  log10, log1p, expm1, erfc and lgamma after FDLIBM.
+  Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+  Developed at SunSoft, a Sun Microsystems, Inc. business.
+  Permission to use, copy, modify, and distribute this software is freely granted,
+  provided that this notice is preserved.
+
 zlib (linked into both engines)
   Copyright (c) 1995-2024 Jean-loup Gailly and Mark Adler. zlib licence.
   https://zlib.net
