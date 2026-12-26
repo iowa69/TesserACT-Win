@@ -71,7 +71,8 @@ jobs:
     name: Linux reference
     runs-on: ubuntu-24.04
     needs: corpus
-    timeout-minutes: 90
+    # TesserACT 1.9.1b1 has twice the C++ tests of 1.6.2, and four assemblies per read set are compared.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -123,7 +124,7 @@ jobs:
     name: Windows build, proof and package
     runs-on: windows-2022
     needs: corpus
-    timeout-minutes: 120
+    timeout-minutes: 240
     defaults:
       run:
         shell: pwsh
