@@ -132,6 +132,10 @@ def main():
             env["FAKE_REC"] = calls
         if out and "run_again" not in case:
             shutil.rmtree(os.path.join(RUNDIR, out), ignore_errors=True)
+            for name in env.get("USER_FILES", "").split():       # in the output folder before the run
+                os.makedirs(os.path.join(RUNDIR, out), exist_ok=True)
+                with open(os.path.join(RUNDIR, out, name), "w") as fh:
+                    fh.write("a file of the user\n")
         p = subprocess.run([sys.executable, model] + argv, cwd=RUNDIR, env=env, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         diffs = []

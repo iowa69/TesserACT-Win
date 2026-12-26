@@ -141,3 +141,59 @@ pthread_attr_init
 pthread_attr_setstacksize
 pthread_create
 pthread_join
+#
+# --- new with TesserACT 1.9.1b1, 48 symbols, each looked at
+# compiler and C++ library
+__cxa_allocate_exception
+__cxa_call_terminate
+__cxa_free_exception
+__cxa_init_primary_exception
+__cxa_thread_atexit
+__cxa_throw
+__once_proxy
+__popcountdi2
+pthread_once
+# in MinGW-w64 as they are, or exact results everywhere
+__isoc23_sscanf
+ceil
+floor
+round
+nextafter
+isalpha
+gzoffset
+clock_gettime
+read
+# last digit differs between C libraries: ts_math.cpp has its own for Windows
+erfc
+exp2
+expm1
+lgamma
+log1p
+log2
+logf
+# last digit differs, but the engine rounds the result to a whole number (gap_posterior.cpp)
+cbrt
+# private memory for the k-mer counter (counter.cpp): ts_compat.cpp
+mmap
+munmap
+# only to start and feed a read mapper or the drawing command, which Windows never does (guards G11, G14 to G17)
+access
+fcntl
+fdopen
+pipe
+poll
+pthread_sigmask
+raise
+signal
+sigpending
+sigwait
+posix_spawn
+posix_spawn_file_actions_addclose
+posix_spawn_file_actions_adddup2
+posix_spawn_file_actions_addopen
+posix_spawn_file_actions_destroy
+posix_spawn_file_actions_init
+posix_spawnattr_destroy
+posix_spawnattr_init
+posix_spawnattr_setflags
+posix_spawnattr_setpgroup

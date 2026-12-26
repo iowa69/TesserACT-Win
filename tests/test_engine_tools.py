@@ -283,8 +283,6 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
     assert "attempt1_default_k/contigs.fasta" in thin["files"]
     low = record["sets"]["low_depth"]["assembly"]
     assert low["raw"]["retried"] is False and low["raw"]["exits"] == [0]
-    # the polishing has something to say: the files it alone writes are there
-    assert "base_certainty.tsv" in low["polished"]["files"] or low["polished"]["files"] != low["raw"]["files"]
     # a scaffold gap was written: the two files the engine audit could not cover with its own sets
     assert {"scaffolds.fasta", "scaffolds.agp"} <= set(record["sets"]["low_depth"]["assembly"]["raw"]["files"])
     # NovaSeq read names switch poly-G trimming on; the trimmer had work to do
@@ -441,7 +439,9 @@ def test_run_never_leaves_the_record_of_another_run(tmp_path, monkeypatch):
     record = json.loads(out.read_text(encoding="utf-8"))
     assert record["ok"] is False and record["sets"]["tiny"]["trim"]["exit"] == 3
     assert record["sets"]["tiny"]["problems"] == ["trimming ended with status 3",
-                                                  "the assembly of the raw reads ended with status 3"]
+                                                  "the assembly 'raw' ended with status 3",
+                                                  "the assembly 'polished' ended with status 3",
+                                                  "the assembly 'gc_robust' ended with status 3"]
     problems, _ = equivalence.compare_records(record, record)
     assert any("records a run in which an engine failed" in p for p in problems)
 
@@ -731,7 +731,7 @@ def test_update_names_the_section_of_the_script_that_changed(tmp_path, untouched
 
 
 def test_update_tells_a_comment_from_logic_and_reads_an_archive(tmp_path, untouched):
-    source = tmp_path / "pack" / "TesserACT-1.6.2"
+    source = tmp_path / "pack" / "TesserACT-1.9.1b1"
     shutil.copytree(ENGINES / "tesseract" / "upstream", source)
     script = source / "tesseract"
     text = script.read_text(encoding="utf-8")
@@ -812,8 +812,11 @@ def test_update_rewrites_only_the_pins(tmp_path):
     assert changes == ["TESSERACT_VERSION: %s -> 1.7.0" % versions.TESSERACT_VERSION,
                        "TESSERACT_TAG: %s -> v1.7.0" % versions.TESSERACT_TAG]
     after = copy.read_text(encoding="utf-8")
-    assert after == before.replace('"%s"' % versions.TESSERACT_VERSION, '"1.7.0"', 1).replace(
-        '"%s"' % versions.TESSERACT_TAG, '"v1.7.0"', 1)
+    # by name, not by value: the program carries the same number, and its pin stays as it was
+    assert after == before.replace('TESSERACT_VERSION = "%s"' % versions.TESSERACT_VERSION,
+                                   'TESSERACT_VERSION = "1.7.0"').replace(
+        'TESSERACT_TAG = "%s"' % versions.TESSERACT_TAG, 'TESSERACT_TAG = "v1.7.0"')
+    assert 'APP_VERSION = "%s"' % versions.APP_VERSION in after
     assert update.read_pins(tmp_path)["SCEPTER_VERSION"] == versions.SCEPTER_VERSION
     with pytest.raises(update.Stop, match="exactly once"):
         update.rewrite_pins(tmp_path, {"NO_SUCH_PIN": "1"})

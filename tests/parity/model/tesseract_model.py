@@ -5,14 +5,13 @@
 
 NOT the Windows port. It exists to prove that the written specification is complete: it is
 written from the specification, section by section, and parity_check.py shows that it
-reproduces the captured output of the real `tesseract` 1.6.2 script on every golden case.
+reproduces the captured output of the real `tesseract` 1.9.1b1 script on every golden case.
 It keeps the script's message texts byte for byte so that the comparison can be exact.
 
 Linux-only parts (free disk through statvfs, free memory through /proc/meminfo) are marked;
 everything else is plain standard-library Python that also runs on Windows.
 
 Deliberate deviations from the script (each is listed in the specification):
-  * an option given without its value is a usage error (the script loops forever);
   * --genome-size must be a positive decimal number (the script accepts anything);
   * --organism is refused (the Windows app never uses organism models);
   * numbers are always printed with '.', whatever the locale.
@@ -26,13 +25,17 @@ import subprocess
 import sys
 import zlib
 
-SCRIPT_VERSION = "1.6.2"
-SCRIPT_SHA256 = "dfa075b96ca0cb1cfc8eabbf06c3bfab9e22257bfdb9eb648d9d7656d0086d4a"
+SCRIPT_VERSION = "1.9.1b1"
+SCRIPT_SHA256 = "e7071997a164a276791bdecbf9d5d900e40cf2c64e21f5e73855fbb61d610dea"
 ORGANISM_MB = {"kpneumoniae": "5.5", "ecoli": "5.1", "ecloacae": "5.0", "abaumannii": "4.0",
                "paeruginosa": "6.6", "saureus": "2.8", "efaecium": "3.0", "senterica": "4.9"}
 PROFILE = [("TESSERACT_P2_LIBGUARD", "1"), ("TESSERACT_P2_CIRC", "verify"), ("TESSERACT_P2_SPIKEIN", "1"),
            ("TESSERACT_P2_ENDS", "1"), ("TESSERACT_P2_TIPS_LOWERCASE", "1"), ("TESSERACT_P2_SELF_QA", "1"),
            ("TESSERACT_P2_PROVENANCE", "1"), ("TESSERACT_DEEP_NORM", "30"), ("TESSERACT_DEEP_NORM_MATE", "both")]
+GC_PROFILE = [("TESSERACT_EC_RELATIVE", "0.1"), ("TESSERACT_BUBBLE_RELATIVE", "0.3"), ("TESSERACT_GC_AWARE_REPEAT", "1"),
+              ("TESSERACT_CROSS_SOURCE_EXCLUSION", "1"), ("TESSERACT_SELFCAL", "1")]
+GC_BIAS_MIN = "1.8"
+ATTEMPTS = ("attempt1_default_k", "attempt1_gc_default")
 SAMPLE_ROWS = 200000
 GZ_ERRORS = (EOFError, gzip.BadGzipFile, zlib.error, OSError)
 
@@ -303,16 +306,20 @@ def nonempty(path):
 
 
 def contig_stats(path):
-    n = tot = dup = empty = badch = 0
+    n = tot = dup = empty = badch = shortn = shortbp = 0
     lens, seen = [], set()
     name, cur, started = b"", 0, False
     bad_re = re.compile(rb"[^ACGTNacgtn]")
 
     def close():
-        nonlocal n, tot, empty
+        nonlocal n, tot, empty, shortn, shortbp
         if name != b"":
             if cur == 0:
                 empty += 1
+            if name.endswith(b"_short"):           # a piece of the graph behind the contigs: checked, not counted
+                shortn += 1
+                shortbp += cur
+                return
             lens.append(cur)
             tot += cur
             n += 1
@@ -341,7 +348,8 @@ def contig_stats(path):
             n50, l50 = ln, i
         if not n90 and acc >= tot * 0.9:
             n90, l90 = ln, i
-    return dict(n=n, tot=tot, dup=dup, empty=empty, badch=badch, big=big, n50=n50, n90=n90, l50=l50, l90=l90)
+    return dict(n=n, tot=tot, dup=dup, empty=empty, badch=badch, big=big, n50=n50, n90=n90, l50=l50, l90=l90,
+                shortn=shortn, shortbp=shortbp)
 
 
 def first(pattern, text):
@@ -357,6 +365,27 @@ def tsv_value(path, key):
             if f[0] == key:
                 vals.append(f[1] if len(f) > 1 else b"")
     return b"\n".join(vals)
+
+
+def second_organism(rep, d):
+    """The engine's own line in the log, and the contigs it kept apart."""
+    apart = os.path.join(d, "thin_contigs.fasta")
+    line = next((ln for ln in lines_of(os.path.join(d, "assembly.log")) if ln.startswith(b"[thin-organism] certain=1 ")), None)
+    if line is None or not nonempty(apart):
+        return
+    v = dict(f.split(b"=", 1) for f in line.split()[1:] if b"=" in f)
+    rep.pf("WARN", "second organism", "%d contigs (%.0f kb) at about %.0fx beside %.0fx are another organism, probably "
+           "contamination: written to thin_contigs.fasta, not to contigs.fasta" % (
+               sum(ln.startswith(b">") for ln in lines_of(apart)), float(v.get(b"thin_bases", 0)) / 1000,
+               float(v.get(b"thin_depth", 0)), float(v.get(b"main_depth", 0))))
+
+
+def lines_of(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read().split(b"\n")
+    except OSError:
+        return []
 
 
 def detect_organism(report_path):
@@ -392,11 +421,15 @@ def check_dir(rep, d, rc, gsize, detected, extra):
         return
     c = contig_stats(contigs)
     if c["dup"] == 0 and c["empty"] == 0 and c["badch"] == 0:
-        rep.pf("OK", "contigs.fasta", "%(n)d contigs, %(tot)d bp; largest %(big)d; N50 %(n50)d (L50 %(l50)d); N90 %(n90)d (L90 %(l90)d)" % c)
+        behind = "; behind them %(shortn)d short graph pieces marked _short (%(shortbp)d bp), not counted" % c if c["shortn"] else ""
+        rep.pf("OK", "contigs.fasta", "%(n)d contigs, %(tot)d bp; largest %(big)d; N50 %(n50)d (L50 %(l50)d); N90 %(n90)d (L90 %(l90)d)" % c + behind)
     else:
         rep.pf("FAIL", "contigs.fasta", "malformed: %(dup)d duplicate names, %(empty)d empty records, %(badch)d lines with non-ACGTN characters" % c)
     stats = [("contigs", c["n"]), ("total_bp", c["tot"]), ("largest", c["big"]), ("N50", c["n50"]),
              ("L50", c["l50"]), ("N90", c["n90"]), ("L90", c["l90"])]
+    if c["shortn"]:
+        stats += [("short_pieces", c["shortn"]), ("short_pieces_bp", c["shortbp"])]
+    second_organism(rep, d)
     gexp = gsize or ORGANISM_MB.get(detected, "")
     if gexp and c["tot"] > 0:
         r = c["tot"] / (float(gexp) * 1e6)
@@ -413,9 +446,14 @@ def check_dir(rep, d, rc, gsize, detected, extra):
     if nonempty(q):
         comp, qv = tsv_value(q, b"completeness"), tsv_value(q, b"qv_read0")
         alarm, lost = tsv_value(q, b"lost_replicon_alarm"), tsv_value(q, b"missing_bp_est_gt10x")
+        crumbs = tsv_value(q, b"short_only_bp_est_gt10x")
+        crumbs = int(crumbs) if re.fullmatch(rb"[+-]?[0-9]+", crumbs) else 0
         if alarm == b"1":
             rep.pf("WARN", "self-check", b"k-mer completeness %s, QV %s; about %s kb of sequence seen in the reads at >10x genome depth is not in the assembly (a small high-copy plasmid, rRNA or IS copies); see p2_self_qa.missing_hi.tsv"
                    % (comp, qv, b("%.1f" % (float(lost or 0) / 1000))))
+        elif crumbs >= 1000:
+            rep.pf("WARN", "self-check", b"k-mer completeness %s, QV %s; nothing is missing, but about %s kb of sequence at >10x genome depth stands only in pieces under 500 bases: copies of a repeat, or a small plasmid that did not assemble"
+                   % (comp, qv, b("%.1f" % (crumbs / 1000))))
         else:
             rep.pf("OK", "self-check", b"k-mer completeness %s, QV %s; no high-copy sequence lost" % (comp, qv))
     ncirc = first(rb'"written_circular": *([0-9]*)', js)
@@ -446,6 +484,56 @@ def find_sketch(here):
     return ""
 
 
+def engine_files(out, before):
+    """What the engine wrote: not what was there before it, not the notes or attempts of this script."""
+    return [n for n in sorted(os.listdir(out)) if n not in before and n != "preflight.txt" and n not in ATTEMPTS]
+
+
+def stash(out, name, before):
+    os.makedirs(os.path.join(out, name), exist_ok=True)
+    for f in engine_files(out, before):
+        shutil.move(os.path.join(out, f), os.path.join(out, name, f))
+
+
+def restore(out, name, before):
+    """The second attempt failed: its log stays, its files go, the first attempt comes back."""
+    keep = os.path.join(out, name)
+    log = lines_log(os.path.join(out, "assembly.log"))
+    for f in engine_files(out, before):
+        path = os.path.join(out, f)
+        shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    for f in os.listdir(keep):
+        shutil.move(os.path.join(keep, f), os.path.join(out, f))
+    os.rmdir(keep)
+    if log is not None:
+        with open(os.path.join(out, name + ".failed.log"), "wb") as fh:
+            fh.write(log)
+
+
+def lines_log(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def gc_bias(out):
+    for line in lines_of(os.path.join(out, "assembly.log")):
+        if line.startswith(b"[gc-repeat]"):
+            value = first(rb"gc_bias=([0-9.]*)", line)
+            if value:
+                return value.decode()
+    return ""
+
+
+def at_least(text, limit):
+    """awk's >=: as numbers when the text is one, as text when it is not ("1.8.1")."""
+    if re.fullmatch(r"[0-9]+\.?[0-9]*|\.[0-9]+", text):
+        return float(text) >= float(limit)
+    return text >= limit
+
+
 def run_engine(asm, envs, r1, r2, out, th, extra, kmers=None):
     cmd = [asm, "-1", r1, "-2", r2, "-o", out, "-t", th] + (["-k", kmers] if kmers else []) + extra
     with open(os.path.join(out, "assembly.log"), "wb") as log:
@@ -473,7 +561,7 @@ def main(argv):
         a = argv[i]
         if a in takes:
             if i + 1 >= len(argv):
-                die("option %s needs a value" % a)                  # deliberate fix: the script hangs
+                die("%s needs a value" % a)
             opt[takes[a]] = argv[i + 1]
             i += 2
         elif a == "--force":
@@ -529,8 +617,9 @@ def main(argv):
         if not os.environ.get(k):                 # a non-empty value set by the user wins
             envs[k] = v
     rep.say("assembling into %s (vanilla) ..." % out, log=False)
+    before = set(os.listdir(out))
     rc = run_engine(asm, envs, r1, r2, out, th, extra)
-    retried = False
+    retried = thin_failed = gc_retried = gc_failed = False
     if rc == 0 and not any(x in ("-k", "--kmers") for x in extra):
         got = 0
         try:
@@ -551,13 +640,23 @@ def main(argv):
             pass
         if got < want and kdepth < 2:
             rep.say("the assembly holds only %d bp: retrying with a short k ladder (21,33,55) for thin data ..." % got, log=False)
-            keep = os.path.join(out, "attempt1_default_k")
-            os.makedirs(keep, exist_ok=True)
-            for name in sorted(os.listdir(out)):
-                if name not in ("preflight.txt", "attempt1_default_k") and not name.startswith("."):
-                    shutil.move(os.path.join(out, name), os.path.join(keep, name))
+            stash(out, "attempt1_default_k", before)
             rc = run_engine(asm, envs, r1, r2, out, th, extra, kmers="21,33,55")
             retried = True
+            if rc != 0:
+                restore(out, "attempt1_default_k", before)
+                rc, retried, thin_failed = 0, False, True
+    bias = gc_bias(out)
+    if rc == 0 and bias and at_least(bias, GC_BIAS_MIN):
+        rep.say("GC coverage bias %sx: assembling again with the GC-robust profile ..." % bias, log=False)
+        stash(out, "attempt1_gc_default", before)
+        robust = dict(envs)
+        robust.update((k, v) for k, v in GC_PROFILE if not os.environ.get(k))
+        rc = run_engine(asm, robust, r1, r2, out, th, extra, kmers="21,33,55" if retried else None)
+        gc_retried = True
+        if rc != 0:
+            restore(out, "attempt1_gc_default", before)
+            rc, gc_retried, gc_failed = 0, False, True
     detected = ""
     rj = os.path.join(out, "report.json")
     if rc == 0 and nonempty(rj):
@@ -576,9 +675,20 @@ def main(argv):
     rep.say("TesserACT %s run summary" % SCRIPT_VERSION)
     rep.say("  reads    %s + %s" % (r1, r2))
     rep.say("  version  tesseract %s, engine %s" % (SCRIPT_VERSION, engine))
-    rep.say("  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)")
+    rep.say("  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)"
+            + (" + GC-robust profile + self-calibration" if gc_retried else ""))
     rep.say("  preflight %s" % last)
     check_dir(rep, out, rc, gsize, detected, extra)
+    if gc_failed:
+        rep.pf("WARN", "GC bias", "%sx, but the GC-robust re-assembly failed (log: attempt1_gc_default.failed.log); this result is the first, default-profile assembly" % bias)
+    elif gc_retried:
+        rep.pf("OK", "GC bias", "%sx more depth at the GC-rich tail than at the median GC: assembled again with the GC-robust profile (first attempt in attempt1_gc_default/)" % bias)
+    elif bias and at_least(bias, GC_BIAS_MIN):
+        rep.pf("WARN", "GC bias", "%sx more depth at the GC-rich tail than at the median GC: unique GC-rich sequence looks repetitive and contigs break there; rerun with --gc-robust on" % bias)
+    elif bias:
+        rep.pf("OK", "GC bias", "%sx: no GC coverage bias to correct" % bias)
+    if thin_failed:
+        rep.pf("WARN", "thin data", "the short-k-ladder retry failed (log: attempt1_default_k.failed.log); this result is the first assembly")
     if retried:
         rep.pf("WARN", "thin data", "the default k ladder assembled almost nothing; this result uses k = 21,33,55 (the first attempt is in attempt1_default_k/). Expect a fragmented assembly: sequence more deeply if you can")
     if detected:

@@ -59,7 +59,7 @@ COMPAT_SOURCES = ("ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp")
 #: Windows only: takes the place of ``src/dev_fork_batch.cpp`` (fork, signals, /proc).
 FORK_BATCH_UPSTREAM = "dev_fork_batch.cpp"
 FORK_BATCH_WINDOWS = "dev_fork_batch_win.cpp"
-#: Linked into the upstream test programs only (setenv, unsetenv, mkdtemp for Windows).
+#: Linked into the upstream test programs only (mkdtemp and freopen for Windows).
 TEST_COMPAT_SOURCES = ("ts_compat_tests.cpp",)
 #: Programs of the upstream C++ suite that are not built for Windows, one per line with the reason.
 TESTS_SKIP = HERE / "tests-skip.txt"

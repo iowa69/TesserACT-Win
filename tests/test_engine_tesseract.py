@@ -602,7 +602,7 @@ def test_the_upstream_test_programs_are_built_except_exactly_the_skip_list(recip
     assert len(links) == len(result["built"])
     for link in links:
         objects = [Path(a).name for a in link if a.endswith(".o")]
-        # setenv, unsetenv and mkdtemp for the tests; never a second main()
+        # mkdtemp and freopen for the tests; never a second main()
         assert "ts_compat_tests.o" in objects and "dev_fork_batch_win.o" in objects
         assert "main.o" not in objects and "model_main.o" not in objects
         assert "-Wl,--stack,16777216" in link and "-static" in link
