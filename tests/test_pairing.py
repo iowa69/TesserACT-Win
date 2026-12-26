@@ -1324,10 +1324,10 @@ def test_longest_result_path_uses_the_names_of_decision_d1(tmp_path):
     # A short name: the deepest file of the assembly folder is the longest.
     short = pairing.longest_result_path(results, [sample("A", 1)])
     assert short == os.path.join(results, "A", "_in_progress", "replaced", "assembly",
-                                 "attempt1_default_k", "p2_self_qa.missing_hi.tsv")
+                                 "attempt1_gc_default", "p2_self_qa.missing_hi.tsv")
     # Longer than the same files in the other places a sample folder has.
     for other in ("_in_progress", "last_failed_attempt", "new_result"):
-        assert len(short) > len(os.path.join(results, "A", other, "assembly", "attempt1_default_k",
+        assert len(short) > len(os.path.join(results, "A", other, "assembly", "attempt1_gc_default",
                                              "p2_self_qa.missing_hi.tsv"))
     # No sample that runs: the folder's own files.
     for samples in ([], [sample("gone", 1, state=SampleState.LEFT_OUT)]):
@@ -1428,7 +1428,7 @@ def test_windows_paths_in_the_functions_that_only_look_at_names(monkeypatch):
     assert merged.duplicates == [again] and len(merged.samples) == 4
 
     longest = pairing.longest_result_path("D:\\Results", [row("KP_001", "D:\\r")])
-    assert longest == ("D:\\Results\\KP_001\\_in_progress\\replaced\\assembly\\attempt1_default_k"
+    assert longest == ("D:\\Results\\KP_001\\_in_progress\\replaced\\assembly\\attempt1_gc_default"
                        "\\p2_self_qa.missing_hi.tsv")
     deep = "D:\\" + "\\".join(["a folder with a long name"] * 7)
     assert len(pairing.longest_result_path(deep, [row("KP_001", "D:\\r")])) > pairing.MAX_RESULT_PATH

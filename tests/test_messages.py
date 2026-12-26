@@ -325,7 +325,9 @@ def test_the_seven_steps_in_words():
         "Step 7 of 7: writing the results"
     assert messages.step_text(Progress(step=9, total_steps=9, detail="a new step")) == "Step 9 of 9: a new step"
     assert messages.step_text(Progress(fraction=0.5)) == ""
-    assert "second attempt" in messages.step_text(Progress(step=2, total_steps=7), retry=True)
+    assert "second attempt" in messages.step_text(Progress(step=2, total_steps=7), attempt="thin")
+    assert messages.step_text(Progress(step=2, total_steps=7), attempt="gc").endswith(
+        "(second attempt, for uneven depth)")
     assert len(messages.ASSEMBLY_STEPS) == 7
 
 

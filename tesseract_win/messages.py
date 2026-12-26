@@ -39,7 +39,7 @@ __all__ = [
     "SECOND_TIME", "skipped_note", "new_result_note", "left_out_same_name",
     "left_out_foreign_folder", "left_out_reserved_name", "left_out_name_twice", "left_out_bad_name",
     "step_text", "joining_text", "trimming_text", "pair_check_text", "checking_text",
-    "THIN_DATA_RETRY", "STARTING_TRIMMER", "STARTING_ASSEMBLER", "WRITING_SUMMARY",
+    "THIN_DATA_RETRY", "GC_BIAS_RETRY", "STARTING_TRIMMER", "STARTING_ASSEMBLER", "WRITING_SUMMARY",
     "ON_BATTERY", "battery_low", "low_memory", "slept", "summary_not_updated",
     "batch_message", "interrupted_sentence", "count_words",
     "date_words", "clock_words", "drive_words",
@@ -282,6 +282,7 @@ def explain_read_check(line: Any, *, trimmed: bool = False) -> Optional[Explaine
 _MB_PAIR = re.compile(r"total (\S+) Mb vs ~(\S+) Mb")
 _LOST_KB = re.compile(r"about (\S+) kb")
 _LEADING_COUNT = re.compile(r"^(\d+)")
+_OTHER_ORGANISM = re.compile(r"^(\d+) contigs \((\S+) kb\)")
 _PROGRAM_FAULT = ("This is a fault in the program, not in your data. Try the sample again; if it "
                   "happens again, %s." % _SEND_REPORT)
 
@@ -317,6 +318,28 @@ def explain_summary(line: Any, facts: Any = None) -> Optional[Explained]:
                          "the right one." % sizes,
                          "Check the genome size on the Assembly page, and check the culture for "
                          "contamination.", code, about_data=True)
+    if name == "self-check" and "stands only in pieces" in message:
+        found = _LOST_KB.search(message)
+        return Explained("About %s kb of sequence that is plentiful in the reads is in the assembly only as "
+                         "pieces under 500 bases: copies of a repeat, or a small plasmid that did not "
+                         "assemble." % (found.group(1) if found else "some"),
+                         "If small plasmids matter for your work, look at the contigs marked _short at the "
+                         "end of the contigs file.", code + "_pieces", about_data=True)
+    if name == "second organism":
+        found = _OTHER_ORGANISM.match(message)
+        amount = "%s (%s kb)" % (count_words(int(found.group(1)), "contig"), found.group(2)) if found \
+            else "Some contigs"
+        return Explained("The reads hold a second organism at a much lower depth, probably contamination. "
+                         "Its contigs were left out of the assembly: %s." % amount,
+                         "Check the culture. The contigs that were left out are in thin_contigs.fasta in the "
+                         "sample's assembly folder.", code, about_data=True)
+    if name == "GC bias":
+        if "re-assembly failed" in message:
+            return Explained("GC-rich sequence was read more deeply than the rest. The second attempt, made for "
+                             "such data, failed, so this result is the first one: expect more and shorter contigs.",
+                             "Try the sample again when other programs are closed.", code, about_data=True)
+        return Explained("GC-rich sequence was read more deeply than the rest, so contigs may break there.",
+                         "", code, about_data=True)
     if name == "self-check":
         lost = getattr(facts, "lost_kb", None)
         if lost is None:
@@ -340,6 +363,11 @@ def explain_summary(line: Any, facts: Any = None) -> Optional[Explained]:
                          "library, so pairs were not used to join contigs. Expect more and shorter "
                          "contigs.", "Check with whoever prepared the library that it is a standard "
                          "paired-end library.", code, about_data=True)
+    if name == "thin data" and "retry failed" in message:
+        return Explained("Very little data: the assembly holds almost nothing, and the second attempt with settings "
+                         "for thin data failed.",
+                         "More sequencing of this sample would give a better assembly.", code + "_failed",
+                         about_data=True)
     if name == "thin data":
         return Explained("Very little data: the first attempt assembled almost nothing, so this "
                          "result was made with settings for thin data. Expect a fragmented assembly.",
@@ -657,13 +685,17 @@ ASSEMBLY_STEPS = (
     "writing the results")
 
 THIN_DATA_RETRY = "Very little data: trying again with settings for thin data."
+GC_BIAS_RETRY = "GC-rich sequence was read more deeply: assembling again with settings for that."
 STARTING_TRIMMER = "Trimming: starting"
 STARTING_ASSEMBLER = "Starting the assembler"
 WRITING_SUMMARY = "Checking the assembly and writing the summary"
 
 
-def step_text(progress: Any, *, retry: bool = False) -> str:
-    """``"Step 3 of 7: building the assembly graph (k = 55)"`` from an ``engine_proc.Progress``."""
+def step_text(progress: Any, *, attempt: str = "first") -> str:
+    """``"Step 3 of 7: building the assembly graph (k = 55)"`` from an ``engine_proc.Progress``.
+
+    ``attempt`` as in ``postflight.EngineRun``: ``"first"``, ``"thin"`` or ``"gc"``.
+    """
     step, total = getattr(progress, "step", None), getattr(progress, "total_steps", None)
     if not step:
         return ""
@@ -676,8 +708,10 @@ def step_text(progress: Any, *, retry: bool = False) -> str:
     k = getattr(progress, "k", None)
     if k:
         text += " (k = %d)" % k
-    if retry:
+    if attempt == "thin":
         text += " (second attempt, for thin data)"
+    elif attempt == "gc":
+        text += " (second attempt, for uneven depth)"
     return text
 
 

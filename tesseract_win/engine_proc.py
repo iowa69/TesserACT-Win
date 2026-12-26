@@ -120,7 +120,7 @@ def last_error_line(log_tail: str) -> str:
 ENGINE_ASSEMBLER = "tesseract-asm"
 ENGINE_TRIMMER = "scepter"
 
-#: tesseract-asm 1.6.2 numbers its banners "[1/7]" to "[7/7]" (``src/assembler.cpp``).
+#: tesseract-asm 1.9.1b1 numbers its banners "[1/7]" to "[7/7]" (``src/assembler.cpp``).
 ASSEMBLER_STEPS = 7
 #: The step whose lines carry a k-mer size: "[3/7] de Bruijn iterations".
 ASSEMBLER_GRAPH_STEP = 3
@@ -152,8 +152,9 @@ _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # "[3/7] de Bruijn iterations", "[2/7] read error correction (k=21, trust cutoff auto, ...)"
 _ASM_STEP = re.compile(r"^\[(\d+)/(\d+)\]\s+(\S.*?)\s*$")
 _ASM_STEP_EXTRA = re.compile(r"\s*\(.*\)$")
-# "  k=55  count 0.5s  distinct=...", "  k=127 graph 0.3s ..." (format "  k=%-3d ...")
-_ASM_K = re.compile(r"^  k=(\d+)\s+(\S.*)$")
+# "  k=55  count 0.5s  distinct=...", "  k=127 graph 0.3s ..." (format "  k=%-3d ..."). A line whose text
+# starts with "[" is a remark of the engine ("  k=21  [weak_kmer] ..."); step 2 prints some as well.
+_ASM_K = re.compile(r"^  k=(\d+)\s+([^\s\[].*)$")
 # "  [===========             ]  47.5%  466.94K reads  92.25K reads/s"
 _SCEPTER_PERCENT = re.compile(r"^\s*\[[= ]*\]\s*(\d{1,3}(?:\.\d+)?)%(.*)$")
 # the same line when the size of the input is not known: "  466.94K reads  92.25K reads/s"
@@ -213,7 +214,7 @@ def _first_line(text: str) -> str:
 
 
 def engine_version(exe: str, *, timeout: float = _VERSION_TIMEOUT) -> str:
-    """The first line an engine prints for ``--version``, e.g. ``TesserACT 1.6.2``.
+    """The first line an engine prints for ``--version``, e.g. ``TesserACT 1.9.1b1``.
 
     Raises :class:`EngineStartError` when the engine cannot be started (missing, blocked,
     a part it needs is missing), ends with an error, prints nothing, or does not answer

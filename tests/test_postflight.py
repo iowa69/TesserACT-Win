@@ -13,8 +13,8 @@ import os
 import pytest
 
 from tesseract_win import postflight
-from tesseract_win.postflight import (contig_statistics, detected_organism, keep_first_attempt, summarise,
-                                      thin_retry_needed)
+from tesseract_win.postflight import (Attempts, contig_statistics, detected_organism, gc_bias, gc_retry_needed,
+                                      keep_first_attempt, restore_first_attempt, summarise, thin_retry_needed)
 
 LOG = ("[1/7] loading reads\n      600 reads, 90,000 bases, max length 150, paired  [mode: standard]\n\n"
        "  contigs      %d\n  total length %s bp\n  k-mer depth  %sx (k=%d)\n  elapsed      0.2s   peak memory 100.00 MB\n")
@@ -30,7 +30,7 @@ def report(call="none", circular=1, linear=0, spike=0, verdict="pass", version=T
         p2 += (', "organism_detect": {"mode": "report_only", "models": [{"name": "ecoli", "score": 0.98}], '
                '"best": "ecoli", "accepted": true, "call": "%s", "mixture": false}' % call)
     return ('{\n    "tool": "TesserACT",\n%s    "mode": "standard",\n    "p2": {%s},\n    "assembly": {\n'
-            '        "contigs": 3\n    }\n}\n' % ('    "version": "1.6.2",\n' if version else "", p2))
+            '        "contigs": 3\n    }\n}\n' % ('    "version": "1.9.1b1",\n' if version else "", p2))
 
 
 def fasta(records, width=60, eol="\n") -> str:
@@ -50,7 +50,7 @@ def make(folder, **files) -> str:
     content = {"contigs.fasta": fasta(CONTIGS), "report.json": report(), "assembly_graph.gfa": "H\tVN:Z:1.0\n",
                "p2_self_qa.tsv": SELF_QA % ("0.99871", "47.13", "0", "0"),
                "assembly.log": LOG % (3, "1,000", "23.9", 99),
-               "preflight.txt": "TesserACT 1.6.2 preflight: a + b\n  WARN   depth                  thin\n"
+               "preflight.txt": "TesserACT 1.9.1b1 preflight: a + b\n  WARN   depth                  thin\n"
                                 "preflight: 0 failed, 1 warnings\n"}
     content.update({name.replace("__", "."): value for name, value in files.items()})
     os.makedirs(str(folder), exist_ok=True)
@@ -65,7 +65,7 @@ def run(folder, wording="upstream", **options):
     options.setdefault("read1", "reads/s_R1.fastq.gz")
     options.setdefault("read2", "reads/s_R2.fastq.gz")
     options.setdefault("exit_code", 0)
-    options.setdefault("engine_version", "TesserACT 1.6.2")
+    options.setdefault("engine_version", "TesserACT 1.9.1b1")
     options.setdefault("shown_out", "assembly")
     return summarise(folder, wording=wording, **options)
 
@@ -93,10 +93,14 @@ def test_profile_values():
     assert dict(postflight.detect_env("/opt/x/om2detect.sketch")) == {
         "TESSERACT_P2_DETECT_REPORT": "1", "TESSERACT_P2_DETECT_SKETCH": "/opt/x/om2detect.sketch"}
     assert postflight.RETRY_ARGS == ("-k", "21,33,55") and postflight.FIRST_ATTEMPT_DIR == "attempt1_default_k"
+    assert dict(postflight.GC_PROFILE_ENV) == {
+        "TESSERACT_EC_RELATIVE": "0.1", "TESSERACT_BUBBLE_RELATIVE": "0.3", "TESSERACT_GC_AWARE_REPEAT": "1",
+        "TESSERACT_CROSS_SOURCE_EXCLUSION": "1", "TESSERACT_SELFCAL": "1"}
+    assert postflight.GC_BIAS_MIN == "1.8" and postflight.GC_FIRST_ATTEMPT_DIR == "attempt1_gc_default"
 
 
 def test_engine_version_line():
-    assert postflight.engine_version_line("TesserACT 1.6.2\nGiovanni Lorenzin, IOWA-BioTech\n") == "TesserACT 1.6.2"
+    assert postflight.engine_version_line("TesserACT 1.9.1b1\nGiovanni Lorenzin, IOWA-BioTech\n") == "TesserACT 1.9.1b1"
     assert postflight.engine_version_line(b"build info\r\nTesserACT 1.7.0 (windows)\r\nmore\r\n") == "TesserACT 1.7.0 (windows)"
     assert postflight.engine_version_line("no such word\n") == ""
     assert postflight.engine_version_line(b"") == ""
@@ -196,21 +200,131 @@ def test_keep_first_attempt_moves_everything_but_the_read_check(tmp_path):
     for name in (".hidden", os.path.join("sub folder", "inner.txt"), "report.html"):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
             handle.write(name)
-    before = sorted(name for name in os.listdir(folder) if name not in ("preflight.txt", ".hidden"))
-    kept = keep_first_attempt(folder)
+    with open(os.path.join(folder, "notes.txt"), "w", encoding="utf-8") as handle:
+        handle.write("the user's")
+    moved = sorted(name for name in os.listdir(folder) if name not in ("preflight.txt", "notes.txt"))
+    kept = keep_first_attempt(folder, before=["notes.txt"])
     assert kept == os.path.join(folder, "attempt1_default_k")
-    assert sorted(os.listdir(folder)) == [".hidden", "attempt1_default_k", "preflight.txt"]
-    assert sorted(os.listdir(kept)) == before
+    assert sorted(os.listdir(folder)) == ["attempt1_default_k", "notes.txt", "preflight.txt"]
+    assert sorted(os.listdir(kept)) == moved and ".hidden" in moved
     with open(os.path.join(kept, "sub folder", "inner.txt"), encoding="utf-8") as handle:
         assert handle.read() == os.path.join("sub folder", "inner.txt")
     # a second engine run writes new files; putting them aside again replaces the old copies
     make(folder, contigs__fasta=">new\nAC\n", preflight__txt=None)
     os.makedirs(os.path.join(folder, "sub folder"))
-    keep_first_attempt(folder)
+    keep_first_attempt(folder, before=["notes.txt"])
     with open(os.path.join(kept, "contigs.fasta"), encoding="utf-8") as handle:
         assert handle.read() == ">new\nAC\n"
     assert os.listdir(os.path.join(kept, "sub folder")) == []
-    assert sorted(os.listdir(folder)) == [".hidden", "attempt1_default_k", "preflight.txt"]
+    assert sorted(os.listdir(folder)) == ["attempt1_default_k", "notes.txt", "preflight.txt"]
+    # the folder of the other kind of first attempt is not moved into this one
+    make(folder, preflight__txt=None)
+    keep_first_attempt(folder, postflight.GC_FIRST_ATTEMPT_DIR, ["notes.txt"])
+    assert sorted(os.listdir(folder)) == ["attempt1_default_k", "attempt1_gc_default", "notes.txt", "preflight.txt"]
+
+
+def test_a_failed_second_attempt_gives_the_first_one_back(tmp_path):
+    folder = make(tmp_path / "assembly", assembly__log="first\n")
+    first = {name: open(os.path.join(folder, name), "rb").read() for name in os.listdir(folder)}
+    for name in postflight.ATTEMPT_DIRS:
+        keep_first_attempt(folder, name)
+        make(folder, contigs__fasta=">broken\n", assembly__log="second %s\n" % name, report__json=None,
+             p2_self_qa__tsv=None, preflight__txt=None)
+        with open(os.path.join(folder, "core.dump"), "w", encoding="utf-8") as handle:
+            handle.write("left by the engine")
+        failed = restore_first_attempt(folder, name)
+        assert failed == os.path.join(folder, name + ".failed.log")
+        with open(failed, encoding="utf-8") as handle:
+            assert handle.read() == "second %s\n" % name
+        assert not os.path.exists(os.path.join(folder, name))
+        os.remove(failed)
+        assert {n: open(os.path.join(folder, n), "rb").read() for n in os.listdir(folder)} == first
+    # no log of the failed attempt: nothing is kept, and nothing is said to be kept
+    keep_first_attempt(folder)
+    assert restore_first_attempt(folder) == ""
+    assert sorted(os.listdir(folder)) == sorted(first)
+
+
+# --------------------------------------------------------------------------- GC coverage bias, and the attempts
+
+GC_LINE = "[gc-repeat] unitigs=120 gc_bias=%s median_gc=0.51\n"
+
+
+@pytest.mark.parametrize("log, bias, needed", [
+    ("", "", False), ("x gc_bias=9.0\n", "", False), ("[evaluate] eval_gc_bias=3.0 gc_bias=3.0\n", "", False),
+    (GC_LINE % "1.79", "1.79", False), (GC_LINE % "1.8", "1.8", True), (GC_LINE % "1.80", "1.80", True),
+    (GC_LINE % "12.5", "12.5", True), (GC_LINE % "1.02" + GC_LINE % "4.0", "1.02", False),      # the first line counts
+    ("[gc-repeat] off\n" + GC_LINE % "2.10", "2.10", True), (GC_LINE % "", "", False),
+])
+def test_when_a_library_is_assembled_again_for_gc_bias(tmp_path, log, bias, needed):
+    folder = make(tmp_path, assembly__log="a line\n" + log)
+    assert gc_bias(folder) == bias
+    decision = gc_retry_needed(folder)
+    assert (bool(decision), decision.bias) == (needed, bias)
+    assert decision.message == ("GC coverage bias %sx: assembling again with the GC-robust profile ..." % bias
+                                if needed else "")
+    assert not gc_retry_needed(folder, exit_code=1)
+
+
+class Engine:
+    """Stands in for the engine: writes what the next entry of the plan says."""
+
+    def __init__(self, folder, *plan):
+        self.folder, self.plan, self.calls, self.said = str(folder), list(plan), [], []
+
+    def __call__(self, kmers, extra_env, attempt):
+        self.calls.append((tuple(kmers), dict(extra_env), attempt))
+        status, contigs, log = self.plan.pop(0)
+        make(self.folder, contigs__fasta=contigs, assembly__log=log, preflight__txt=None)
+        return status
+
+
+THIN = (0, ">c\nACGT\n", LOG % (1, "4", "0.0", 99))
+GOOD = (0, fasta([("c", "ACGT" * 500)]), LOG % (1, "2,000", "40.0", 99) + GC_LINE % "1.1")
+BIASED = (0, fasta([("c", "ACGT" * 500)]), LOG % (1, "2,000", "40.0", 99) + GC_LINE % "2.4")
+THIN_BIASED = (0, fasta([("c", "ACGT" * 500)]), LOG % (1, "2,000", "4.0", 55) + GC_LINE % "2.4")
+FAILS = (3, ">half\n", "the engine stopped\n")
+GC = dict(postflight.GC_PROFILE_ENV)
+SHORT = ("-k", "21,33,55")
+
+
+@pytest.mark.parametrize("plan, calls, attempts, folders", [
+    ([GOOD], [((), {}, "first")], Attempts(gc_bias="1.1"), []),
+    ([FAILS], [((), {}, "first")], Attempts(exit_code=3), []),
+    ([THIN, GOOD], [((), {}, "first"), (SHORT, {}, "thin")], Attempts(retried=True, gc_bias="1.1", runs=2),
+     ["attempt1_default_k"]),
+    ([THIN, FAILS], [((), {}, "first"), (SHORT, {}, "thin")], Attempts(thin_failed=True, runs=2),
+     ["attempt1_default_k.failed.log"]),
+    ([BIASED, GOOD], [((), {}, "first"), ((), GC, "gc")], Attempts(gc_bias="2.4", gc_retried=True, runs=2),
+     ["attempt1_gc_default"]),
+    ([BIASED, FAILS], [((), {}, "first"), ((), GC, "gc")], Attempts(gc_bias="2.4", gc_failed=True, runs=2),
+     ["attempt1_gc_default.failed.log"]),
+    ([THIN, THIN_BIASED, GOOD], [((), {}, "first"), (SHORT, {}, "thin"), (SHORT, GC, "gc")],
+     Attempts(retried=True, gc_bias="2.4", gc_retried=True, runs=3), ["attempt1_default_k", "attempt1_gc_default"]),
+])
+def test_the_attempts_and_their_order(tmp_path, plan, calls, attempts, folders):
+    folder = tmp_path / "assembly"
+    os.makedirs(str(folder))
+    with open(os.path.join(str(folder), "notes.txt"), "w", encoding="utf-8") as handle:
+        handle.write("the user's")
+    engine = Engine(folder, *plan)
+    said = []
+    assert postflight.assemble(str(folder), engine, genome_size_mb="0.01", say=said.append) == attempts
+    assert engine.calls == calls and len(said) == len(calls) - 1
+    assert sorted(name for name in os.listdir(str(folder)) if name.startswith("attempt")) == folders
+    assert os.path.isfile(os.path.join(str(folder), "notes.txt"))
+    result = plan[0] if any(name.endswith(".failed.log") for name in folders) else plan[-1]
+    with open(os.path.join(str(folder), "contigs.fasta"), encoding="utf-8") as handle:
+        assert handle.read() == result[1]
+    if attempts.exit_code == 0:
+        assert run(str(folder), attempts=attempts).facts.exit_code == 0
+
+
+def test_k_mers_the_user_chose_are_not_replaced_for_thin_data(tmp_path):
+    folder = tmp_path / "assembly"
+    os.makedirs(str(folder))
+    engine = Engine(folder, THIN)
+    assert postflight.assemble(str(folder), engine, engine_args=["-k", "21"], genome_size_mb="0.01") == Attempts()
 
 
 # --------------------------------------------------------------------------- organism
@@ -314,9 +428,9 @@ def test_summary_of_a_good_run_upstream(tmp_path):
     folder = make(tmp_path / "work" / "assembly")
     result = run(folder)
     assert result.text == (
-        "TesserACT 1.6.2 run summary\n"
+        "TesserACT 1.9.1b1 run summary\n"
         "  reads    reads/s_R1.fastq.gz + reads/s_R2.fastq.gz\n"
-        "  version  tesseract 1.6.2, engine TesserACT 1.6.2\n"
+        "  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1\n"
         "  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)\n"
         "  preflight preflight: 0 failed, 1 warnings\n"
         "[vanilla assembly] assembly\n"
@@ -342,11 +456,61 @@ def test_summary_of_a_good_run_upstream(tmp_path):
                                           "contigs.fasta", "p2_self_qa.tsv", "preflight.txt", "report.json"]
 
 
+GC_LEFT = "GC bias                2.40x more depth at the GC-rich tail than at the median GC: "
+
+
+def test_what_the_summary_says_about_the_second_attempts(tmp_path):
+    folder = make(tmp_path / "a")
+    settings = ("  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, "
+                "self-check)")
+    plain = run(folder, attempts=Attempts(gc_bias="1.05"))
+    assert line(plain, "GC bias").text == "  OK     GC bias                1.05x: no GC coverage bias to correct"
+    assert settings + "\n" in plain.text and plain.facts.gc_bias == "1.05"
+    again = run(folder, attempts=Attempts(gc_bias="2.40", gc_retried=True, runs=2))
+    assert line(again, "GC bias").text == ("  OK     " + GC_LEFT + "assembled again with the GC-robust profile (first "
+                                           "attempt in attempt1_gc_default/)")
+    assert settings + " + GC-robust profile + self-calibration\n" in again.text
+    kept = run(folder, attempts=Attempts(gc_bias="2.40", gc_failed=True, runs=2))
+    assert line(kept, "GC bias").text == (
+        "  WARN   GC bias                2.40x, but the GC-robust re-assembly failed (log: "
+        "attempt1_gc_default.failed.log); this result is the first, default-profile assembly")
+    assert settings + "\n" in kept.text and (kept.fails, kept.warns) == (0, 1)
+    thin = run(folder, attempts=Attempts(thin_failed=True, runs=2))
+    assert line(thin, "thin data").text == (
+        "  WARN   thin data              the short-k-ladder retry failed (log: attempt1_default_k.failed.log); this "
+        "result is the first assembly")
+    # the engine failed after it had measured the bias: advice about an option only where there is one
+    stopped = Attempts(exit_code=1, gc_bias="2.40")
+    breaks = "  WARN   " + GC_LEFT + "unique GC-rich sequence looks repetitive and contigs break there"
+    assert line(run(folder, exit_code=1, attempts=stopped), "GC bias").text == breaks + "; rerun with --gc-robust on"
+    assert line(run(folder, exit_code=1, attempts=stopped, wording="windows"), "GC bias").text == breaks
+
+
+def test_a_second_organism_and_short_pieces(tmp_path):
+    pieces = [("NODE_4_length_40_cov_3.0_short", "ACGT" * 10), ("NODE_5_length_20_cov_3.0_short", "ACGT" * 5)]
+    thin = ("[thin-organism] certain=1 thin_contigs=2 thin_bases=61400 thin_depth=6.2 main_depth=88.4\n")
+    folder = make(tmp_path / "a", contigs__fasta=fasta(CONTIGS + pieces), assembly__log=thin,
+                  thin_contigs__fasta=fasta([("t1", "ACGT"), ("t2", "ACGT")]),
+                  p2_self_qa__tsv=SELF_QA % ("0.998", "45.0", "0", "0") + "short_only_bp_est_gt10x\t1500\n")
+    result = run(folder)
+    st = result.contigs
+    assert (st.contigs, st.total_length, st.largest, st.short_pieces, st.short_pieces_bp) == (3, 1000, 500, 2, 60)
+    assert "3 contigs, 1000 bp" in line(result, "contigs.fasta").message
+    assert st.rows()[-2:] == [("short_pieces", 2), ("short_pieces_bp", 60)]
+    assert line(result, "self-check").verdict == "WARN" and "1.5 kb" in line(result, "self-check").message
+    assert line(result, "second organism").message.startswith("2 contigs (61 kb) at about ")
+    assert (result.facts.second_organism_contigs, result.facts.short_only_kb) == (2, 1.5)
+    # the file alone, or an uncertain call, says nothing
+    assert "second organism" not in run(make(tmp_path / "b", thin_contigs__fasta=">t\nAC\n")).text
+    assert "second organism" not in run(make(tmp_path / "c", assembly__log=thin.replace("certain=1", "certain=0"),
+                                             thin_contigs__fasta=">t\nAC\n")).text
+
+
 def test_windows_wording_of_a_good_run(tmp_path):
     folder = make(tmp_path, report__json=report(call="kpneumoniae"))
     upstream, windows = run(folder), run(folder, wording="windows")
     assert summarise(folder, read1="reads/s_R1.fastq.gz", read2="reads/s_R2.fastq.gz", exit_code=0,
-                     engine_version="TesserACT 1.6.2", shown_out="assembly").text == windows.text     # the default
+                     engine_version="TesserACT 1.9.1b1", shown_out="assembly").text == windows.text     # the default
     theirs, ours = upstream.text.split("\n"), windows.text.split("\n")
     assert len(theirs) == len(ours)
     assert [(a, b) for a, b in zip(theirs, ours) if a != b] == [
@@ -385,7 +549,7 @@ def test_failed_engine(tmp_path):
         windows = run(folder, wording="windows", exit_code=status)
         assert windows.lines[0].message == "%d (see assembly/assembly.log)" % status  # departure F4
     assert not os.path.exists(os.path.join(folder, "assembly_stats.tsv"))
-    retried = run(folder, exit_code=1, retried=True)
+    retried = run(folder, exit_code=1, attempts=Attempts(exit_code=1, retried=True, runs=2))
     assert names(retried) == [("FAIL", "exit status"), ("WARN", "thin data")]
 
 
@@ -411,13 +575,13 @@ def test_missing_and_empty_files(tmp_path):
 def test_report_without_version_is_unreadable(tmp_path):
     assert line(run(make(tmp_path / "a", report__json=report(version=False))), "report.json").text == (
         "  FAIL   report.json            unreadable")
-    minimal = run(make(tmp_path / "b", report__json='{"version": "1.6.2"}\n', p2_self_qa__tsv=None))
+    minimal = run(make(tmp_path / "b", report__json='{"version": "1.9.1b1"}\n', p2_self_qa__tsv=None))
     assert names(minimal) == [("OK", "exit status"), ("OK", "scaffolds.fasta"), ("OK", "contigs.fasta"),
                               ("OK", "map-back")]
     not_json = run(make(tmp_path / "c", report__json='garbage "version" garbage'))
     assert not_json.fails == 0
     # the key with its quotes is looked for, nothing looser and nothing stricter
-    for text in ('{"tool_version": "1.6.2"}', '{"versions": ["1.6.2"]}', "{version: 1}", '{"Version": "1.6.2"}'):
+    for text in ('{"tool_version": "1.9.1b1"}', '{"versions": ["1.9.1b1"]}', "{version: 1}", '{"Version": "1.9.1b1"}'):
         assert line(run(make(tmp_path / "d", report__json=text)), "report.json").verdict == "FAIL", text
     split = run(make(tmp_path / "e", report__json='{"ver\nsion": 1}'))        # newlines are taken out first
     assert "report.json" not in [entry.name for entry in split.lines]
@@ -515,7 +679,7 @@ def test_circles_spike_in_and_library(tmp_path):
 
 def test_library_verdict_is_the_one_of_the_r2_block(tmp_path):
     def library(text):
-        result = run(make(tmp_path, report__json='{"version": "1.6.2", "p2": {%s}}' % text))
+        result = run(make(tmp_path, report__json='{"version": "1.9.1b1", "p2": {%s}}' % text))
         return [entry.message for entry in result.lines if entry.name == "library"]
 
     assert library('"x": {"verdict": "outward"}, "r2": {"enabled": 1, "verdict": "pass"}') == []
@@ -537,7 +701,7 @@ def test_facts_are_the_numbers_of_the_lines(tmp_path):
     assert (good.lost_kb, good.scaffold_records, good.expected_genome_mb, good.size_warned) == (None, None, "", False)
     busy = run(make(tmp_path / "b", report__json=report(call="saureus", circular=2, linear=1, spike=3, verdict="outward"),
                     p2_self_qa__tsv=SELF_QA % ("0.98765", "41.27", "2250", "1"), assembly_graph__gfa=None,
-                    scaffolds__fasta=">s\nACNNGT\n"), retried=True).facts
+                    scaffolds__fasta=">s\nACNNGT\n"), attempts=Attempts(retried=True, runs=2)).facts
     assert busy == postflight.RunFacts(
         retried=True, missing_files=("assembly_graph.gfa",), scaffold_records=1, expected_genome_mb="2.8",
         size_warned=True, completeness="0.98765", qv="41.27", lost_kb=2.25, circular=2, circles_failed=1,
@@ -553,7 +717,8 @@ def test_facts_are_the_numbers_of_the_lines(tmp_path):
 
 
 def test_thin_data_warning_and_its_place(tmp_path):
-    result = run(make(tmp_path, report__json=report(call="ecoli")), retried=True, wording="windows")
+    result = run(make(tmp_path, report__json=report(call="ecoli")), attempts=Attempts(retried=True, runs=2),
+                 wording="windows")
     assert result.lines[-1].text == (
         "  WARN   thin data              the default k ladder assembled almost nothing; this result uses k = 21,33,55 "
         "(the first attempt is in attempt1_default_k/). Expect a fragmented assembly: sequence more deeply if you can")
@@ -580,7 +745,7 @@ def test_the_preflight_line_is_the_last_line_of_preflight_txt(tmp_path):
 def test_paths_are_printed_as_given(tmp_path):
     folder = make(tmp_path / "Résultats [1]" / "assembly")
     result = summarise(folder, read1="C:\\Reads é\\s_R1.fastq.gz", read2="C:\\Reads é\\s_R2.fastq.gz", exit_code=0,
-                       engine_version="TesserACT 1.6.2", wording="upstream")
+                       engine_version="TesserACT 1.9.1b1", wording="upstream")
     lines = result.text.split("\n")
     assert lines[1] == "  reads    C:\\Reads é\\s_R1.fastq.gz + C:\\Reads é\\s_R2.fastq.gz"
     assert lines[5] == "[vanilla assembly] %s" % folder

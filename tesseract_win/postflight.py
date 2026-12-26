@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-"""After the engine: the thin-data retry rule and the postflight of bash ``tesseract`` 1.6.2.
+"""After the engine: the second attempts and the postflight of bash ``tesseract`` 1.9.1b1.
 
-``thin_retry_needed`` decides, as the script does, whether an assembly that came out
-almost empty is tried once more with the short k ladder; ``keep_first_attempt`` puts the
-first attempt aside the way the script does. ``summarise`` checks the output folder and
+``assemble`` runs the engine as the script does: once, and then again where the script
+does it. ``thin_retry_needed`` decides whether an assembly that came out almost empty is
+tried once more with the short k ladder; ``gc_retry_needed`` whether a library with GC
+coverage bias is assembled again with the GC-robust profile. The first attempt is put
+aside, and put back when the second one fails. ``summarise`` checks the output folder and
 writes ``SUMMARY.txt`` and ``assembly_stats.tsv`` exactly as the script writes them on a
 machine without a read mapper. ``detected_organism`` reads the organism call out of
 ``report.json`` the way the script does.
@@ -26,6 +28,8 @@ differs in these places only:
   self-check line was printed);
 * the organism hint is information only: ``the reads look like Escherichia coli``, the
   species name in full, with no word about models or commands;
+* the ``GC bias`` line of a biased library that was not assembled again ends without the
+  advice to use a command line option;
 * F4  a failed engine is reported as ``N (see OUT/assembly.log)``. The script names
   ``OUT.log``, a file that does not exist;
 * F5  a CR at the end of a line of ``contigs.fasta`` or ``p2_self_qa.tsv`` is not data.
@@ -37,16 +41,21 @@ Deliberate departures in both wordings (audit section 9, "fix deliberately"):
 * F2  the genome size must be a positive decimal number, otherwise ``ValueError``;
 * F3  numbers are always printed with ``.``, whatever the locale.
 
-Not ported, because the Windows edition has neither: organism models (``--organism``)
-and the read map-back with ``bwa`` or ``minimap2``.
+Not ported, because the Windows edition has none of them: organism models
+(``--organism``), the read map-back with ``bwa`` or ``minimap2``, and the options
+``--gc-robust``, ``--self-calibration``, ``--evaluate``, ``--graph-figure`` and
+``--ledger``. The first two stay at ``auto``, as when nobody gives them. The evaluation
+and the picture of the graph are ``auto`` too, which means off on a computer without a
+read mapper and without Plastr; neither changes ``contigs.fasta``.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shutil
 from dataclasses import dataclass, replace
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import Callable, FrozenSet, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import fsutil
 from .readcheck import (DEFAULT_GENOME_MB, WORDINGS, CheckLine, encode_text, genome_size_text,
@@ -56,8 +65,10 @@ from .versions import TESSERACT_VERSION
 __all__ = [
     "PROFILE_ENV", "DETECT_REPORT_ENV", "DETECT_SKETCH_ENV", "detect_env",
     "ORGANISM_GENOME_MB", "ORGANISM_NAMES", "RETRY_KMERS", "RETRY_ARGS", "FIRST_ATTEMPT_DIR",
-    "RetryDecision", "ContigStats", "RunFacts", "Postflight",
-    "thin_retry_needed", "keep_first_attempt", "detected_organism", "contig_statistics",
+    "GC_PROFILE_ENV", "GC_BIAS_MIN", "GC_FIRST_ATTEMPT_DIR", "ATTEMPT_DIRS",
+    "RetryDecision", "GcDecision", "Attempts", "ContigStats", "RunFacts", "Postflight",
+    "assemble", "thin_retry_needed", "gc_bias", "gc_retry_needed", "files_before",
+    "keep_first_attempt", "restore_first_attempt", "detected_organism", "contig_statistics",
     "engine_version_line", "summarise",
 ]
 
@@ -65,7 +76,7 @@ PathLike = Union[str, "os.PathLike[str]"]
 
 # --------------------------------------------------------------------------- constants
 
-#: The profile of the wrapper: what ``tesseract`` 1.6.2 sets in the engine's environment on
+#: The profile of the wrapper: what ``tesseract`` 1.9.1b1 sets in the engine's environment on
 #: every run (verified circles, library check, PhiX label, end audit, lower-case tips,
 #: k-mer self-check, provenance, and depth normalisation that recovers high-copy plasmids).
 PROFILE_ENV: Tuple[Tuple[str, str], ...] = (
@@ -108,6 +119,20 @@ RETRY_FRACTION = 0.2                     #: retry when the contigs hold less tha
 RETRY_KMER_DEPTH = 2                     #: ... and the log reports a k-mer depth below this
 SIZE_LOW, SIZE_HIGH = 0.8, 1.3           #: WARN size outside this ratio of the expected genome size
 
+#: Added to the profile for the assembly of a library with GC coverage bias (``GC_PROFILE`` of the
+#: script, and the self-calibration that rides with it when nobody chose otherwise).
+GC_PROFILE_ENV: Tuple[Tuple[str, str], ...] = (
+    ("TESSERACT_EC_RELATIVE", "0.1"),
+    ("TESSERACT_BUBBLE_RELATIVE", "0.3"),
+    ("TESSERACT_GC_AWARE_REPEAT", "1"),
+    ("TESSERACT_CROSS_SOURCE_EXCLUSION", "1"),
+    ("TESSERACT_SELFCAL", "1"),
+)
+GC_BIAS_MIN = "1.8"                      #: a library is assembled again from this gc_bias on
+GC_FIRST_ATTEMPT_DIR = "attempt1_gc_default"     #: where the first attempt is kept then
+ATTEMPT_DIRS = (FIRST_ATTEMPT_DIR, GC_FIRST_ATTEMPT_DIR)
+SHORT_PIECES_MIN = 1000                  #: WARN self-check from this much sequence only in short pieces
+
 _SETTINGS_LINE = ("  settings standard (read-verified circles, library check, PhiX label, "
                   "small-plasmid recovery, self-check)")
 _MAP_BACK = {
@@ -117,9 +142,13 @@ _MAP_BACK = {
 _MAP_BACK_COVERED = "; the k-mer self-check above covers completeness"
 _THIN_DATA = ("the default k ladder assembled almost nothing; this result uses k = 21,33,55 (the first "
               "attempt is in attempt1_default_k/). Expect a fragmented assembly: sequence more deeply if you can")
+_THIN_FAILED = ("the short-k-ladder retry failed (log: attempt1_default_k.failed.log); this result is the first "
+                "assembly")
+_GC_MORE_DEPTH = "%sx more depth at the GC-rich tail than at the median GC: "
 _VALID_BASES = re.compile(rb"[^ACGTNacgtn]")
 _AWK_NUMBER = re.compile(rb"[ \t\n\r\f\v]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)")
 _PLAIN_NUMBER = re.compile(rb"[0-9]+\.?[0-9]*|\.[0-9]+")
+_WHOLE_NUMBER = re.compile(rb"[ \t]*[+-]?[0-9]+[ \t]*")
 
 
 # --------------------------------------------------------------------------- small helpers
@@ -211,7 +240,7 @@ def thin_retry_needed(out_dir: PathLike, *, exit_code: int = 0, engine_args: Seq
                       stats_ran: bool = True) -> RetryDecision:
     """Whether the assembly in ``out_dir`` must be tried again with ``-k 21,33,55``.
 
-    The rule of the script, to be asked once, right after the first engine run:
+    The rule of the script, asked once, right after the first engine run:
 
     * the engine ended with status 0, and
     * the user did not choose the k-mer sizes (no argument that is exactly ``-k`` or
@@ -238,23 +267,185 @@ def thin_retry_needed(out_dir: PathLike, *, exit_code: int = 0, engine_args: Seq
     return RetryDecision(needed, got, wanted, depth, message)
 
 
-def keep_first_attempt(out_dir: PathLike) -> str:
-    """Move the first attempt into ``attempt1_default_k`` inside ``out_dir``; return that folder.
+def _entries(folder: str) -> List[str]:
+    """``"$OUT"/* "$OUT"/.[!.]*`` as far as it exists: every name, but none that starts with ".."."""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    return [name for name in names if not name.startswith("..") and os.path.exists(os.path.join(folder, name))]
 
-    As the script: everything in the output folder goes there except ``preflight.txt``,
-    the folder itself and names that start with a dot.
+
+def files_before(out_dir: PathLike) -> FrozenSet[str]:
+    """What is in ``out_dir`` before the first engine run. It is the user's: no attempt moves it."""
+    return frozenset(_entries(os.fspath(out_dir)))
+
+
+def _engine_files(folder: str, before: Iterable[str]) -> List[str]:
+    kept = frozenset(before) | {"preflight.txt"} | frozenset(ATTEMPT_DIRS)
+    return [name for name in _entries(folder) if name not in kept]
+
+
+def _move_into(source: str, target_dir: str) -> None:
+    target = os.path.join(target_dir, os.path.basename(source))
+    if os.path.lexists(target):          # left by an earlier attempt; mv would replace it too
+        fsutil.remove_tree(target)
+    fsutil.replace_file(source, target)
+
+
+def keep_first_attempt(out_dir: PathLike, name: str = FIRST_ATTEMPT_DIR, before: Iterable[str] = ()) -> str:
+    """Move what the engine wrote into the folder ``name`` inside ``out_dir``; return that folder.
+
+    As the script (``stash_attempt``): everything in the output folder goes there except
+    ``preflight.txt``, the folders of first attempts and ``before``, what was there before
+    the engine ran (:func:`files_before`).
     """
     folder = os.fspath(out_dir)
-    keep = os.path.join(folder, FIRST_ATTEMPT_DIR)
+    keep = os.path.join(folder, name)
     os.makedirs(keep, exist_ok=True)
-    for name in sorted(os.listdir(folder)):
-        if name in ("preflight.txt", FIRST_ATTEMPT_DIR) or name.startswith("."):
-            continue
-        source, target = os.path.join(folder, name), os.path.join(keep, name)
-        if os.path.lexists(target):      # left by an earlier first attempt; mv would replace it too
-            fsutil.remove_tree(target)
-        fsutil.replace_file(source, target)
+    for entry in _engine_files(folder, before):
+        _move_into(os.path.join(folder, entry), keep)
     return keep
+
+
+def restore_first_attempt(out_dir: PathLike, name: str = FIRST_ATTEMPT_DIR, before: Iterable[str] = ()) -> str:
+    """The second attempt failed: drop what it wrote and put the first one back.
+
+    As the script (``restore_attempt``). The log of the failed attempt is kept beside the
+    result as ``<name>.failed.log``; its path is returned ("" when there was no log).
+    """
+    folder = os.fspath(out_dir)
+    keep = os.path.join(folder, name)
+    log, aside = os.path.join(folder, "assembly.log"), os.path.join(folder, "retry_failed.log")
+    if os.path.isfile(log):
+        shutil.copyfile(log, aside)
+    for entry in _engine_files(folder, before):
+        if entry != "retry_failed.log":
+            fsutil.remove_tree(os.path.join(folder, entry))
+    for entry in _entries(keep):
+        _move_into(os.path.join(keep, entry), folder)
+    failed = ""
+    if os.path.isfile(aside):
+        failed = os.path.join(folder, name + ".failed.log")
+        fsutil.replace_file(aside, failed)
+    try:
+        os.rmdir(keep)
+    except OSError:                      # something is left in it: as the script, leave it there
+        pass
+    return failed
+
+
+# --------------------------------------------------------------------------- GC coverage bias
+
+@dataclass(frozen=True)
+class GcDecision:
+    """What :func:`gc_retry_needed` found. Truthy when the library is to be assembled again."""
+    needed: bool
+    bias: str                            #: the ``gc_bias`` of ``assembly.log``, as text; "" when it has none
+    message: str                         #: the line the script prints before it assembles again ("" when not needed)
+
+    def __bool__(self) -> bool:
+        return self.needed
+
+
+def gc_bias(out_dir: PathLike) -> str:
+    """The ``gc_bias`` the engine measured, as text; ``""`` when the log does not say.
+
+    The first one on a ``[gc-repeat]`` line counts. Other lines carry figures of the same
+    name that are only for the report.
+    """
+    data = _read(os.path.join(os.fspath(out_dir), "assembly.log"))
+    for line in (data or b"").split(b"\n"):
+        if line.startswith(b"[gc-repeat]"):
+            match = re.search(rb"gc_bias=([0-9.]*)", line)
+            if match:
+                return match.group(1).decode("ascii")
+    return ""
+
+
+def _at_least(text: str, limit: str) -> bool:
+    """``awk -v b=TEXT -v m=LIMIT 'BEGIN { exit !(b >= m) }'`` for a text of digits and dots."""
+    if _PLAIN_NUMBER.fullmatch(text.encode("ascii", "replace")):
+        return float(text) >= float(limit)
+    return text >= limit
+
+
+def gc_retry_needed(out_dir: PathLike, *, exit_code: int = 0) -> GcDecision:
+    """Whether the library must be assembled again with the GC-robust profile.
+
+    To be asked once, after the first assembly and its thin-data retry: the engine ended
+    with status 0 and measured a ``gc_bias`` of 1.8 or more, that is, GC-rich sequence was
+    read about twice as deeply as the rest.
+    """
+    bias = gc_bias(out_dir)
+    needed = exit_code == 0 and bias != "" and _at_least(bias, GC_BIAS_MIN)
+    return GcDecision(needed, bias, "GC coverage bias %sx: assembling again with the GC-robust profile ..." % bias
+                      if needed else "")
+
+
+# --------------------------------------------------------------------------- the attempts, in the script's order
+
+#: What :func:`assemble` calls to run the engine: the arguments to put right after ``-t N``, the
+#: variables to add to the profile, and which attempt it is (``"first"``, ``"thin"`` or ``"gc"``).
+#: It writes ``assembly.log`` and returns the exit status.
+EngineRun = Callable[[Sequence[str], Sequence[Tuple[str, str]], str], int]
+
+
+@dataclass(frozen=True)
+class Attempts:
+    """How :func:`assemble` came to its result; :func:`summarise` wants the same facts."""
+    exit_code: int = 0                   #: of the assembly that is now in the output folder
+    retried: bool = False                #: the result was made with the short ladder for thin data
+    thin_failed: bool = False            #: that second attempt failed; the result is the first one
+    gc_bias: str = ""                    #: what the engine measured on the first assembly
+    gc_retried: bool = False             #: the result was made with the GC-robust profile
+    gc_failed: bool = False              #: that second attempt failed; the result is the first one
+    runs: int = 1                        #: how often the engine was started
+
+    @property
+    def kmer_args(self) -> Tuple[str, ...]:
+        """The k-mer arguments the result was made with (none, or the short ladder)."""
+        return RETRY_ARGS if self.retried else ()
+
+
+def assemble(out_dir: PathLike, engine: EngineRun, *, engine_args: Sequence[str] = (),
+             genome_size_mb: Union[str, float, int, None] = None, stats_ran: bool = True,
+             say: Callable[[str], object] = lambda text: None) -> Attempts:
+    """Run the engine, and run it again where the ``tesseract`` command does.
+
+    1. The assembly. 2. When it came out almost empty from very thin data
+    (:func:`thin_retry_needed`), once more with the short k ladder. 3. When the library has
+    GC coverage bias (:func:`gc_retry_needed`), once more with the GC-robust profile. A
+    first attempt is kept in a folder of its own; when a second attempt fails, the first is
+    put back and counts.
+
+    ``say(line)`` receives the line the script prints before each second attempt. An
+    exception from ``engine`` ends everything at once and leaves the folder as it is.
+    """
+    folder = os.fspath(out_dir)
+    before = files_before(folder)
+    status, runs = engine((), (), "first"), 1
+    retried = thin_failed = gc_retried = gc_failed = False
+    thin = thin_retry_needed(folder, exit_code=status, engine_args=engine_args,
+                             genome_size_mb=genome_size_mb, stats_ran=stats_ran)
+    if thin:
+        say(thin.message)
+        keep_first_attempt(folder, FIRST_ATTEMPT_DIR, before)
+        status, runs, retried = engine(RETRY_ARGS, (), "thin"), runs + 1, True
+        if status != 0:
+            restore_first_attempt(folder, FIRST_ATTEMPT_DIR, before)
+            status, retried, thin_failed = 0, False, True
+    gc = gc_retry_needed(folder, exit_code=status)
+    if gc:
+        say(gc.message)
+        keep_first_attempt(folder, GC_FIRST_ATTEMPT_DIR, before)
+        status, runs = engine(RETRY_ARGS if retried else (), GC_PROFILE_ENV, "gc"), runs + 1
+        gc_retried = True
+        if status != 0:
+            restore_first_attempt(folder, GC_FIRST_ATTEMPT_DIR, before)
+            status, gc_retried, gc_failed = 0, False, True
+    return Attempts(exit_code=status, retried=retried, thin_failed=thin_failed, gc_bias=gc.bias,
+                    gc_retried=gc_retried, gc_failed=gc_failed, runs=runs)
 
 
 # --------------------------------------------------------------------------- organism
@@ -283,7 +474,11 @@ def detected_organism(out_dir: PathLike) -> str:
 
 @dataclass(frozen=True)
 class ContigStats:
-    """The numbers of ``assembly_stats.tsv``, over every contig written (no length filter)."""
+    """The numbers of ``assembly_stats.tsv``, over every contig written (no length filter).
+
+    Records whose name ends in ``_short`` are pieces of the graph the engine writes behind the
+    contigs. They are checked like every record and counted apart.
+    """
     contigs: int
     total_length: int
     largest: int
@@ -294,14 +489,19 @@ class ContigStats:
     duplicate_names: int = 0
     empty_records: int = 0
     bad_lines: int = 0           #: sequence lines with a character other than ACGTN (either case)
+    short_pieces: int = 0        #: records named ``..._short``; in none of the numbers above
+    short_pieces_bp: int = 0
 
     @property
     def well_formed(self) -> bool:
         return not (self.duplicate_names or self.empty_records or self.bad_lines)
 
     def rows(self) -> List[Tuple[str, int]]:
-        return [("contigs", self.contigs), ("total_bp", self.total_length), ("largest", self.largest),
+        rows = [("contigs", self.contigs), ("total_bp", self.total_length), ("largest", self.largest),
                 ("N50", self.n50), ("L50", self.l50), ("N90", self.n90), ("L90", self.l90)]
+        if self.short_pieces > 0:
+            rows += [("short_pieces", self.short_pieces), ("short_pieces_bp", self.short_pieces_bp)]
+        return rows
 
 
 def contig_statistics(path: PathLike, *, strip_cr: bool = False) -> ContigStats:
@@ -312,11 +512,26 @@ def contig_statistics(path: PathLike, *, strip_cr: bool = False) -> ContigStats:
     counted. N50 and N90 are the first lengths, largest first, at which the running sum
     reaches half and nine tenths of the total (``>=``, in double arithmetic).
     """
-    count = total = duplicates = empty = bad = 0
+    count = total = duplicates = empty = bad = short = short_bp = 0
     lengths: List[int] = []
     seen = set()
     name = b""
     length = 0
+
+    def done() -> None:                  # the record that ends here
+        nonlocal count, total, empty, short, short_bp
+        if name == b"":
+            return
+        if length == 0:
+            empty += 1
+        if name.endswith(b"_short"):
+            short += 1
+            short_bp += length
+            return
+        lengths.append(length)
+        total += length
+        count += 1
+
     with open(os.fspath(path), "rb") as handle:
         for line in handle:
             if line.endswith(b"\n"):
@@ -324,12 +539,7 @@ def contig_statistics(path: PathLike, *, strip_cr: bool = False) -> ContigStats:
             if strip_cr and line.endswith(b"\r"):
                 line = line[:-1]
             if line.startswith(b">"):
-                if name != b"":
-                    if length == 0:
-                        empty += 1
-                    lengths.append(length)
-                    total += length
-                    count += 1
+                done()
                 name = re.match(rb"[^ \t]*", line).group(0)[1:]      # awk's $1 without the ">"
                 if name in seen:
                     duplicates += 1
@@ -339,12 +549,7 @@ def contig_statistics(path: PathLike, *, strip_cr: bool = False) -> ContigStats:
             if _VALID_BASES.search(line):
                 bad += 1
             length += len(line)
-    if name != b"":
-        if length == 0:
-            empty += 1
-        lengths.append(length)
-        total += length
-        count += 1
+    done()
     lengths.sort(reverse=True)
     largest = lengths[0] if lengths else 0
     n50 = n90 = l50 = l90 = running = 0
@@ -354,7 +559,7 @@ def contig_statistics(path: PathLike, *, strip_cr: bool = False) -> ContigStats:
             n50, l50 = value, index
         if not n90 and running >= total * 0.9:
             n90, l90 = value, index
-    return ContigStats(count, total, largest, n50, l50, n90, l90, duplicates, empty, bad)
+    return ContigStats(count, total, largest, n50, l50, n90, l90, duplicates, empty, bad, short, short_bp)
 
 
 # --------------------------------------------------------------------------- summarise
@@ -367,6 +572,13 @@ class RunFacts:
     """
     exit_code: int = 0
     retried: bool = False                        #: the result is the second attempt (k = 21,33,55)
+    thin_failed: bool = False                    #: that second attempt failed; the result is the first one
+    gc_bias: str = ""                            #: GC coverage bias of the library, as the engine wrote it
+    gc_retried: bool = False                     #: assembled again with the GC-robust profile
+    gc_failed: bool = False                      #: that second attempt failed; the result is the first one
+    second_organism_contigs: int = 0             #: contigs of another organism in ``thin_contigs.fasta``
+    second_organism_kb: float = 0.0
+    short_only_kb: Optional[float] = None        #: deep sequence that stands only in short pieces; None: no remark
     missing_files: Tuple[str, ...] = ()          #: of contigs.fasta, report.json, assembly_graph.gfa
     scaffold_records: Optional[int] = None       #: None: scaffolds.fasta was not written (no gaps left)
     expected_genome_mb: str = ""                 #: what the size check compared with; "" when it had nothing
@@ -432,7 +644,7 @@ def _first(pattern: bytes, text: bytes) -> bytes:
 
 def summarise(out_dir: PathLike, *, read1: str, read2: str, exit_code: int, engine_version: str = "",
               genome_size_mb: Union[str, float, int, None] = None, engine_args: Sequence[str] = (),
-              retried: bool = False, wording: str = "windows", shown_out: Optional[str] = None,
+              attempts: Attempts = Attempts(), wording: str = "windows", shown_out: Optional[str] = None,
               preflight_line: Optional[str] = None) -> Postflight:
     """The postflight of ``tesseract`` on the output folder of one engine run.
 
@@ -451,8 +663,8 @@ def summarise(out_dir: PathLike, *, read1: str, read2: str, exit_code: int, engi
         organism the engine called, and is left out when there is none.
     ``engine_args``
         The extra arguments the engine was given (``--no-gfa`` excuses a missing graph).
-    ``retried``
-        The second attempt of the thin-data retry was run.
+    ``attempts``
+        What :func:`assemble` returned (its ``exit_code`` is not looked at here).
     ``wording``
         ``"upstream"`` or ``"windows"``; see the module text.
     ``shown_out``
@@ -474,7 +686,7 @@ def summarise(out_dir: PathLike, *, read1: str, read2: str, exit_code: int, engi
         "TesserACT %s run summary" % TESSERACT_VERSION,
         "  reads    %s + %s" % (read1, read2),
         "  version  tesseract %s, engine %s" % (TESSERACT_VERSION, engine_version),
-        _SETTINGS_LINE,
+        _SETTINGS_LINE + (" + GC-robust profile + self-calibration" if attempts.gc_retried else ""),
         "  preflight %s" % preflight_line,
         "[vanilla assembly] %s" % shown,
     ]
@@ -486,8 +698,13 @@ def summarise(out_dir: PathLike, *, read1: str, read2: str, exit_code: int, engi
         text.append(line.text)
 
     stats, wrote_stats, facts = _check_folder(pf, folder, shown, exit_code, genome, detected, engine_args, windows)
-    facts = replace(facts, retried=retried)
-    if retried:
+    facts = replace(facts, retried=attempts.retried, thin_failed=attempts.thin_failed, gc_bias=attempts.gc_bias,
+                    gc_retried=attempts.gc_retried, gc_failed=attempts.gc_failed)
+    if attempts.gc_bias:
+        _check_gc_bias(pf, attempts, windows)
+    if attempts.thin_failed:
+        pf("WARN", "thin data", _THIN_FAILED)
+    if attempts.retried:
         pf("WARN", "thin data", _THIN_DATA)
     if detected:
         if windows:
@@ -511,6 +728,44 @@ def summarise(out_dir: PathLike, *, read1: str, read2: str, exit_code: int, engi
     return Postflight(lines=lines, fails=fails, warns=warns, text=whole, contigs=stats, facts=facts, organism=detected,
                       organism_name=ORGANISM_NAMES.get(detected, ""), summary_path=summary_path,
                       stats_path=stats_path)
+
+
+def _check_gc_bias(pf, attempts: Attempts, windows: bool) -> None:
+    """The ``GC bias`` line, which the script writes whenever the engine measured one."""
+    bias = attempts.gc_bias
+    if attempts.gc_failed:
+        pf("WARN", "GC bias", "%sx, but the GC-robust re-assembly failed (log: attempt1_gc_default.failed.log); this "
+                              "result is the first, default-profile assembly" % bias)
+    elif attempts.gc_retried:
+        pf("OK", "GC bias", _GC_MORE_DEPTH % bias + "assembled again with the GC-robust profile (first attempt in "
+                                                    "attempt1_gc_default/)")
+    elif _at_least(bias, GC_BIAS_MIN):       # the engine failed after it had measured it
+        pf("WARN", "GC bias", _GC_MORE_DEPTH % bias + "unique GC-rich sequence looks repetitive and contigs break "
+                                                      "there" + ("" if windows else "; rerun with --gc-robust on"))
+    else:
+        pf("OK", "GC bias", "%sx: no GC coverage bias to correct" % bias)
+
+
+def _second_organism(folder: str, windows: bool) -> Optional[Tuple[int, float, str]]:
+    """Contigs, kb and message when the engine kept a certain second organism apart; else None."""
+    apart = os.path.join(folder, "thin_contigs.fasta")
+    if not _non_empty(apart):
+        return None
+    for line in (_read(os.path.join(folder, "assembly.log")) or b"").split(b"\n"):
+        if line.startswith(b"[thin-organism] certain=1 "):
+            break
+    else:
+        return None
+    values = {}
+    for word in (line[:-1] if windows and line.endswith(b"\r") else line).split()[1:]:
+        cells = word.split(b"=")
+        values[cells[0]] = cells[1] if len(cells) > 1 else b""
+    number = sum(1 for text in (_read(apart) or b"").split(b"\n") if text.startswith(b">"))
+    kb = _awk_number(values.get(b"thin_bases", b"")) / 1000
+    return number, kb, (
+        "%d contigs (%.0f kb) at about %.0fx beside %.0fx are another organism, probably contamination: written to "
+        "thin_contigs.fasta, not to contigs.fasta"
+        % (number, kb, _awk_number(values.get(b"thin_depth", b"")), _awk_number(values.get(b"main_depth", b""))))
 
 
 def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[str], detected: str,
@@ -547,11 +802,17 @@ def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[
         return None, False, facts
     st = contig_statistics(contigs, strip_cr=windows)
     if st.well_formed:
-        pf("OK", "contigs.fasta", "%d contigs, %d bp; largest %d; N50 %d (L50 %d); N90 %d (L90 %d)"
-           % (st.contigs, st.total_length, st.largest, st.n50, st.l50, st.n90, st.l90))
+        behind = "; behind them %d short graph pieces marked _short (%d bp), not counted" % (
+            st.short_pieces, st.short_pieces_bp) if st.short_pieces > 0 else ""
+        pf("OK", "contigs.fasta", "%d contigs, %d bp; largest %d; N50 %d (L50 %d); N90 %d (L90 %d)%s"
+           % (st.contigs, st.total_length, st.largest, st.n50, st.l50, st.n90, st.l90, behind))
     else:
         pf("FAIL", "contigs.fasta", "malformed: %d duplicate names, %d empty records, %d lines with non-ACGTN "
                                     "characters" % (st.duplicate_names, st.empty_records, st.bad_lines))
+    other = _second_organism(folder, windows)
+    if other is not None:
+        pf("WARN", "second organism", other[2])
+        facts = replace(facts, second_organism_contigs=other[0], second_organism_kb=other[1])
     expected = genome or ORGANISM_GENOME_MB.get(detected, "")
     if expected and st.total_length > 0:
         ratio = st.total_length / (float(expected) * 1e6)
@@ -572,6 +833,7 @@ def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[
             rows = [row[:-1] if row.endswith(b"\r") else row for row in rows]
         completeness, qv = _table_value(rows, b"completeness"), _table_value(rows, b"qv_read0")
         alarm, lost = _table_value(rows, b"lost_replicon_alarm"), _table_value(rows, b"missing_bp_est_gt10x")
+        pieces = _table_value(rows, b"short_only_bp_est_gt10x")
         self_check = True
         facts = replace(facts, completeness=_text(completeness), qv=_text(qv))
         if alarm == b"1":
@@ -580,6 +842,12 @@ def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[
                "not in the assembly (a small high-copy plasmid, rRNA or IS copies); see p2_self_qa.missing_hi.tsv"
                % (_text(completeness), _text(qv), _awk_number(lost) / 1000))
             facts = replace(facts, lost_kb=_awk_number(lost) / 1000)
+        elif _WHOLE_NUMBER.fullmatch(pieces) and int(pieces) >= SHORT_PIECES_MIN:
+            pf("WARN", "self-check",
+               "k-mer completeness %s, QV %s; nothing is missing, but about %.1f kb of sequence at >10x genome depth "
+               "stands only in pieces under 500 bases: copies of a repeat, or a small plasmid that did not assemble"
+               % (_text(completeness), _text(qv), int(pieces) / 1000))
+            facts = replace(facts, short_only_kb=int(pieces) / 1000)
         else:
             pf("OK", "self-check", "k-mer completeness %s, QV %s; no high-copy sequence lost"
                % (_text(completeness), _text(qv)))

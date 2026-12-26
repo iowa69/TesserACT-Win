@@ -21,7 +21,7 @@ import threading
 
 import pytest
 
-from tesseract_win import appdirs, osapi, postflight, results, sample_run
+from tesseract_win import appdirs, messages, osapi, postflight, results, sample_run
 from tesseract_win.model import (AssemblySettings, EnginePaths, LogLine, RunConfig, RunStatus, Sample,
                                  SampleStatusChanged, Stage, StageProgress, TrimSettings, Working)
 
@@ -100,7 +100,7 @@ import json, os, random, signal, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
 if "--version" in args:
-    print("TesserACT 1.6.2")
+    print("TesserACT 1.9.1b1")
     sys.exit(0)
 try:
     plan = json.load(open(os.path.join(here, "plan.json")))
@@ -110,8 +110,9 @@ sample = os.path.basename(os.path.dirname(os.getcwd()))
 mode = plan.get(sample, plan.get("*", "ok"))
 out = args[args.index("-o") + 1]
 os.makedirs(out, exist_ok=True)
+robust = os.environ.get("TESSERACT_GC_AWARE_REPEAT") == "1" and os.environ.get("TESSERACT_SELFCAL") == "1"
 with open(os.path.join(here, "calls.txt"), "a") as calls:
-    calls.write("asm %s %s\\n" % (sample, " ".join(args)))
+    calls.write("asm %s %s%s\\n" % (sample, " ".join(args), " +GC" if robust else ""))
 for name in ("-1", "-2"):
     if not os.path.isfile(args[args.index(name) + 1]):
         print("error: input file not found: %s" % args[args.index(name) + 1], file=sys.stderr)
@@ -119,6 +120,9 @@ for name in ("-1", "-2"):
 print("[1/7] loading reads", flush=True)
 if mode == "crash":
     os.kill(os.getpid(), signal.SIGSEGV)
+if (mode == "gc fails" and robust) or (mode == "thin fails" and "-k" in args):
+    print("error: the second attempt stopped", file=sys.stderr, flush=True)
+    sys.exit(1)
 if mode == "error":
     print("error: k must be odd to avoid palindromic k-mers (got 22)", file=sys.stderr, flush=True)
     sys.exit(1)
@@ -132,7 +136,7 @@ if isinstance(mode, (int, float)):
 print("[2/7] read error correction (k=21, trust cutoff auto, graph cutoff auto)", flush=True)
 print("[3/7] de Bruijn iterations")
 print("  k=21  count 0.1s  distinct=1 solid=1 cutoff=2 peak=30.0", flush=True)
-thin = mode == "thin" and "-k" not in args
+thin = mode in ("thin", "thin gc", "thin fails") and "-k" not in args
 rng = random.Random(sample)
 length = 300 if thin else 5000
 if mode != "nothing":
@@ -142,11 +146,13 @@ if mode != "nothing":
         for start in range(0, length, 70):
             fasta.write(text[start:start + 70] + "\\n")
 with open(os.path.join(out, "report.json"), "w") as report:
-    report.write('{{"version": "1.6.2", "written_circular": 0, "written_linear": 0}}\\n')
+    report.write('{{"version": "1.9.1b1", "written_circular": 0, "written_linear": 0}}\\n')
 with open(os.path.join(out, "report.html"), "w") as page:
     page.write("<html><body>stand-in</body></html>\\n")
 with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:
     graph.write("H\\tVN:Z:1.0\\nS\\t1\\t*\\n")
+if not thin:
+    print("[gc-repeat] unitigs=1 gc_bias=%s" % ("2.35" if mode in ("gc", "gc fails", "thin gc") else "1.02"))
 print("[7/7] writing output")
 print("  k-mer depth  %s" % ("1.2x (k=21)" if thin else "30.0x (k=99)"), flush=True)
 '''
@@ -307,12 +313,12 @@ def test_the_files_say_what_the_ubuntu_command_would_say(finished):
         preflight = handle.read()
     # The reads are named as the engine was given them: relative, so the lines stay true after the move.
     first = os.path.join("trimming", "KP_1_trimmed_R1.fastq.gz")
-    assert preflight.splitlines()[0].startswith("TesserACT 1.6.2 preflight: %s + " % first)
+    assert preflight.splitlines()[0].startswith("TesserACT 1.9.1b1 preflight: %s + " % first)
     assert "preflight: 0 failed, 0 warnings" in preflight.splitlines()[-1]
     with open(os.path.join(folder, "SUMMARY.txt"), encoding="utf-8") as handle:
         summary = handle.read()
     assert "[vanilla assembly] assembly" in summary and "postflight: 0 failed, 0 warnings" in summary
-    assert "version  tesseract 1.6.2, engine TesserACT 1.6.2" in summary
+    assert "version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1" in summary
     with open(os.path.join(folder, "assembly.log"), encoding="utf-8") as handle:
         log_text = handle.read()
     for variable, value in postflight.PROFILE_ENV:
@@ -523,6 +529,36 @@ def test_very_thin_data_gets_the_second_attempt(tmp_path):
     with open(os.path.join(folder, "SUMMARY.txt")) as handle:
         summary = handle.read()
     assert "thin data" in summary and "this result uses k = 21,33,55" in summary
+
+
+@posix_only
+@pytest.mark.parametrize("mode, asked, kept, notes", [
+    ("gc", ["", "+GC"], ["attempt1_gc_default"], 0),
+    ("gc fails", ["", "+GC"], ["attempt1_gc_default.failed.log"], 1),
+    ("thin gc", ["", "-k", "-k +GC"], ["attempt1_default_k", "attempt1_gc_default"], 1),
+    ("thin fails", ["", "-k"], ["attempt1_default_k.failed.log"], 1),
+])
+def test_the_other_second_attempts(tmp_path, mode, asked, kept, notes):
+    engines = stand_in_engines(tmp_path / "engines", {"S1": mode})
+    sample = Sample("S1", [tiny_reads(tmp_path / "reads", "S1")], trim=False)
+    run = Run(config_for(tmp_path / "r", [sample], know_genome_size=False), engines)
+    outcome = run(sample)
+    asm_calls = [c for c in calls(engines) if c.startswith("asm ")]
+    assert [" ".join(word for word in ("-k", "+GC") if word in c.split()) for c in asm_calls] == asked
+    folder = results.assembly_dir(str(tmp_path / "r"), "S1")
+    assert sorted(name for name in os.listdir(folder) if name.startswith("attempt")) == kept
+    assert outcome.total_length == (300 if mode == "thin fails" else 5000)
+    assert outcome.thin_retry == (mode == "thin gc")
+    with open(os.path.join(folder, "SUMMARY.txt")) as handle:
+        summary = handle.read()
+    assert ("GC-robust profile + self-calibration" in summary) == (mode in ("gc", "thin gc"))
+    assert ("failed (log: " in summary) == mode.endswith("fails")
+    texts = [e.text for e in run.events if isinstance(e, StageProgress)]
+    if "gc" in mode:
+        assert messages.GC_BIAS_RETRY in texts
+    assert all("--" not in note and "profile" not in note for note in outcome.notes)
+    # beside the note that these few reads are very little data
+    assert outcome.status is RunStatus.DONE_NOTES and len(outcome.notes) == 1 + notes, outcome.notes
 
 
 @posix_only
@@ -783,7 +819,7 @@ _NOISY_ASM = '''\
 import os, sys, time
 args = sys.argv[1:]
 if "--version" in args:
-    print("TesserACT 1.6.2")
+    print("TesserACT 1.9.1b1")
     sys.exit(0)
 out = args[args.index("-o") + 1]
 os.makedirs(out, exist_ok=True)
@@ -797,7 +833,7 @@ while time.time() < end:
 with open(os.path.join(out, "contigs.fasta"), "w") as fasta:
     fasta.write(">NODE_1_length_700_cov_30.0000\\n" + "ACGT" * 175 + "\\n")
 with open(os.path.join(out, "report.json"), "w") as report:
-    report.write('{{"version": "1.6.2", "written_circular": 0, "written_linear": 0}}\\n')
+    report.write('{{"version": "1.9.1b1", "written_circular": 0, "written_linear": 0}}\\n')
 with open(os.path.join(out, "report.html"), "w") as page:
     page.write("<html><body>stand-in</body></html>\\n")
 with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:

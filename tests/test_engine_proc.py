@@ -720,7 +720,9 @@ def test_progress_of_the_assembler_k_lines():
     counted = "  k=55  count 0.5s  distinct=444,869 solid=410,177 cutoff=2 peak=40.0"
     assert parse_progress("tesseract-asm", counted) == graph
     assert parse_progress("tesseract-asm", "  k=55  graph 0.4s    built   unitigs=8599  total=874523") == graph
-    assert parse_progress("tesseract-asm", "  k=55  [carrygate] enabled=1 mode=1") == graph
+    # remarks of the engine are no progress: step 2 of 1.9.1b1 prints some with "k=21" as well
+    assert parse_progress("tesseract-asm", "  k=55  [carrygate] enabled=1 mode=1") is None
+    assert parse_progress("tesseract-asm", "  k=21  [weak_kmer] mode=1 cutoff=2 vacant=995") is None
     assert parse_progress("tesseract-asm", "  k=127 simplify 0.0s    simplified").k == 127
     assert parse_progress("tesseract-asm", "  k=127 skipped (not shorter than the reads)") is None
 

@@ -10,7 +10,7 @@ as it was.
 1. join the lanes (bytes appended in lane order);
 2. if the sample is to be trimmed: check the raw pair, then run scepter;
 3. the read check on the reads that will be assembled (``assembly/preflight.txt``);
-4. ``tesseract-asm``; 5. the second attempt for very thin data;
+4. ``tesseract-asm``; 5. the second attempts (very thin data; GC coverage bias);
 6. the summary (``SUMMARY.txt``, ``assembly_stats.tsv``);
 7. move into place, copy the contigs to ``assemblies``, write the status file last.
 
@@ -152,7 +152,7 @@ class _SampleRun:
         self.began = _monotonic()
         self.warnings: List[Explained] = []
         self.depth: Optional[int] = None
-        self.retried = False
+        self.attempts = postflight.Attempts()
         self.earlier: Optional[results.SampleRecord] = None
         self._last_stage: Tuple[Any, str] = (None, "")
         self._stage_at = 0.0
@@ -396,8 +396,8 @@ class _SampleRun:
 
     # ------------------------------------------------------------------ engines
 
-    def _engine(self, engine: str, argv: Sequence[str], cwd: str, log_path: str, *,
-                retry: bool = False) -> engine_proc.EngineResult:
+    def _engine(self, engine: str, argv: Sequence[str], cwd: str, log_path: str, *, attempt: str = "first",
+                extra_env: Sequence[Tuple[str, str]] = ()) -> engine_proc.EngineResult:
         trimmer = engine == engine_proc.ENGINE_TRIMMER
 
         def on_line(line: str) -> None:
@@ -408,13 +408,14 @@ class _SampleRun:
                         self._stage(Stage.TRIM, messages.trimming_text(progress.fraction), progress.fraction)
                     return                               # the bar that is rewritten in place is not a log line
             elif progress is not None:
-                self._stage(Stage.ASSEMBLE, messages.step_text(progress, retry=retry))
+                self._stage(Stage.ASSEMBLE, messages.step_text(progress, attempt=attempt))
             self._log(line)
 
         def on_working(busy: float, memory: int) -> None:
             self._post(Working(name=self.name, busy_threads=busy, memory_bytes=memory))
 
         environment = settings_map.engine_environment(os.environ, self.engines.detect_sketch)
+        environment.update(extra_env)
         result = engine_proc.run_engine(
             argv, cwd=cwd, env=environment, log_path=log_path, group=self.group,
             stop_event=self.stop_event, on_line=on_line, on_working=on_working,
@@ -480,49 +481,54 @@ class _SampleRun:
 
     def _assemble(self, work: str, asm_dir: str, shown1: str, shown2: str,
                   check: readcheck.ReadCheck) -> List[str]:
-        """Runs the assembler (twice for very thin data). Returns the extra arguments it was given."""
+        """Runs the assembler, again where the ``tesseract`` command does. Returns its extra arguments."""
         assembly = self.config.assembly
         out_name = os.path.basename(asm_dir)
         log_path = os.path.join(asm_dir, "assembly.log")
         expected = settings_map.expected_genome_size_mb(assembly)
+        plain = settings_map.tesseract_command("", assembly, read1="", read2="", out_dir_name="")
+        first_extra = plain.index("-t") + 2              # what follows "-t N" are the extra arguments
+        extra = plain[first_extra:]
+        last: List[engine_proc.EngineResult] = []
 
-        def command(kmers: Optional[str] = None) -> Tuple[List[str], List[str]]:
-            plain = settings_map.tesseract_command("", assembly, read1="", read2="", out_dir_name="")
-            argv = settings_map.tesseract_command(self.engines.tesseract_asm, assembly, read1=shown1,
-                                                  read2=shown2, out_dir_name=out_name, kmers=kmers)
-            first_extra = plain.index("-t") + 2          # what follows "-t N" are the extra arguments
-            return argv, argv[first_extra:]
+        def engine(kmer_args: Sequence[str], profile: Sequence[Tuple[str, str]], attempt: str) -> int:
+            if attempt != "first":
+                self._check_stop()
+                self._remark({"thin": "very little data: second attempt with the settings for thin data",
+                              "gc": "GC-rich sequence was read more deeply than the rest: assembled again with "
+                                    "the settings for that"}[attempt])
+                self._last_stage = (None, "")
+                self._stage(Stage.ASSEMBLE, {"thin": messages.THIN_DATA_RETRY, "gc": messages.GC_BIAS_RETRY}[attempt])
+            argv = settings_map.tesseract_command(
+                self.engines.tesseract_asm, assembly, read1=shown1, read2=shown2, out_dir_name=out_name,
+                kmers=settings_map.THIN_DATA_KMERS if kmer_args else None)
+            result = self._engine(engine_proc.ENGINE_ASSEMBLER, argv, work, log_path, attempt=attempt,
+                                  extra_env=profile)
+            last.append(result)
+            if result.ok:
+                return 0
+            if attempt != "first":
+                self._remark("the second attempt failed; the first assembly is kept")
+            return result.returncode or 1                # None or 0 with a failure: it was ended for silence
 
         self._status(RunStatus.ASSEMBLING)
         self._stage(Stage.ASSEMBLE, messages.STARTING_ASSEMBLER)
-        argv, extra = command()
-        result = self._engine(engine_proc.ENGINE_ASSEMBLER, argv, work, log_path)
-        if result.ok:
-            decision = postflight.thin_retry_needed(asm_dir, exit_code=0, engine_args=extra,
-                                                    genome_size_mb=expected,
-                                                    stats_ran=check.has_statistics)
-            if decision.needed:
-                self._check_stop()
-                self._log(decision.message)
-                self._remark("very little data: second attempt with the settings for thin data")
-                postflight.keep_first_attempt(asm_dir)
-                self._last_stage = (None, "")
-                self._stage(Stage.ASSEMBLE, messages.THIN_DATA_RETRY)
-                argv, extra = command(settings_map.THIN_DATA_KMERS)
-                result = self._engine(engine_proc.ENGINE_ASSEMBLER, argv, work, log_path, retry=True)
-                self.retried = True
-        if not result.ok:
+        self.attempts = attempts = postflight.assemble(
+            asm_dir, engine, engine_args=extra, genome_size_mb=expected, stats_ran=check.has_statistics,
+            say=self._log)
+        if attempts.exit_code != 0:                      # only the first attempt can end the sample
+            result = last[-1]
             try:                                         # SUMMARY.txt of the failure, for the record
-                postflight.summarise(asm_dir, read1=shown1, read2=shown2,
-                                     exit_code=result.returncode if result.returncode is not None else 1,
+                postflight.summarise(asm_dir, read1=shown1, read2=shown2, exit_code=attempts.exit_code,
                                      engine_version=self._version(), genome_size_mb=expected,
-                                     engine_args=extra, retried=self.retried, shown_out=out_name)
+                                     engine_args=extra, attempts=attempts, shown_out=out_name)
             except Exception:
                 log.exception("%s: the summary of the failed attempt could not be written", self.name)
             raise _Failure(self._engine_failure(engine_proc.ENGINE_ASSEMBLER, result,
                                                 self.engines.tesseract_asm), log_path)
         self._remark("assembled in %s; most memory in use %s" % (
-            fsutil.format_duration(result.seconds), fsutil.format_bytes(result.peak_memory_bytes)))
+            fsutil.format_duration(sum(result.seconds for result in last)),
+            fsutil.format_bytes(max(result.peak_memory_bytes for result in last))))
         return extra
 
     def _version(self) -> str:
@@ -542,7 +548,7 @@ class _SampleRun:
         summary = postflight.summarise(
             asm_dir, read1=shown1, read2=shown2, exit_code=0, engine_version=self._version(),
             genome_size_mb=settings_map.expected_genome_size_mb(config.assembly), engine_args=extra,
-            retried=self.retried, shown_out=os.path.basename(asm_dir))
+            attempts=self.attempts, shown_out=os.path.basename(asm_dir))
         for line in summary.lines:
             if line.verdict != "OK":
                 self._log("Summary: %s" % line.text.strip())
@@ -558,7 +564,7 @@ class _SampleRun:
             name=name, status=RunStatus.DONE, trimmed=bool(sample.trim),
             contigs=stats.contigs if stats else None, total_length=stats.total_length if stats else None,
             largest=stats.largest if stats else None, n50=stats.n50 if stats else None,
-            depth=self.depth, thin_retry=self.retried,
+            depth=self.depth, thin_retry=self.attempts.retried,
             folder=results.sample_dir(rd, name))
 
         try:
@@ -672,7 +678,7 @@ class _SampleRun:
         outcome = SampleOutcome(
             name=name, status=RunStatus.FAILED, note=note, notes=[found.text for found in warnings],
             next_step=explained.next_step, trimmed=bool(self.sample.trim), depth=self.depth,
-            thin_retry=self.retried, seconds=_monotonic() - self.began, finished_at=fsutil.now_iso(),
+            thin_retry=self.attempts.retried, seconds=_monotonic() - self.began, finished_at=fsutil.now_iso(),
             folder=results.sample_dir(rd, name), log=kept_log, kept_earlier_result=earlier_kept)
         self.trace.code, self.trace.about_data, self.trace.explained = (
             explained.code or "failed", explained.about_data, explained)
