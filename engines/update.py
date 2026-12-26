@@ -803,8 +803,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write("update: --commit must be the full commit, 40 characters of 0-9 and a-f (git rev-parse "
                          "TAG^{commit}). Nothing was changed.\n")
         return 2
-    if not re.fullmatch(r"\d+(\.\d+){1,3}", args.version):
-        sys.stderr.write("update: --version must look like 1.7.0. Nothing was changed.\n")
+    # 1.7.0, or a pre-release as upstream names it: 1.9.0a0 (alpha), 1.9.1b1 (beta), 2.0.0rc1.
+    if not re.fullmatch(r"\d+(\.\d+){1,3}((a|b|rc)\d+)?", args.version):
+        sys.stderr.write("update: --version must look like 1.7.0 or, for a beta, 1.9.1b1. Nothing was changed.\n")
         return 2
     given = Path(args.source).expanduser()
     try:
