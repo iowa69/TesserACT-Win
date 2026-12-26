@@ -19,6 +19,7 @@ Run as a script it photographs every page, light and dark, at 100 % and 150 %:
 
 from __future__ import annotations
 
+import gc
 import gzip
 import json
 import os
@@ -546,6 +547,9 @@ def test_started_from_a_temporary_extraction(tmp_path):
 
 
 def test_task_runner_hands_answers_back_and_drops_stale_ones():
+    # Pictures left over from the windows of earlier tests must go here, in the main thread: collected in
+    # a worker thread, each of them waits a second for a main loop that does not run.
+    gc.collect()
     tasks = st.TaskRunner()
     got = []
     tasks.submit(lambda report: [report(n) for n in (1, 2)] and "done", lambda result, error: got.append(("end", result, error)),
