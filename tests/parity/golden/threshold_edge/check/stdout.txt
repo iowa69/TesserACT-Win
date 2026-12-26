@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/threshold_edge/edge_1.fq.gz + fixtures/threshold_edge/edge_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/threshold_edge/edge_1.fq.gz + fixtures/threshold_edge/edge_2.fq.gz
   OK     gzip                   'edge_1.fq.gz' is complete
   OK     gzip                   'edge_2.fq.gz' is complete
   OK     format                 40000 read pairs, every record well-formed

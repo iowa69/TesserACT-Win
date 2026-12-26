@@ -1,0 +1,10 @@
+metric	value
+contigs	3
+total_bp	10000
+largest	5000
+N50	5000
+L50	1
+N90	2000
+L90	3
+short_pieces	2
+short_pieces_bp	351

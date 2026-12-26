@@ -1,0 +1,10 @@
+[evaluate] eval_gc_bias=9.99
+[gc-repeat] enabled=0 model=windowed applied=0 gc_bias=2.35 gc_p50=50 gc_p95=61 spread=1.00 windows=463 freed=0
+[gc-repeat] enabled=0 gc_bias=7.77
+[1/7] loading reads
+      600 reads, 90,000 bases, max length 150, paired  [mode: standard]
+
+  contigs      1
+  total length 500 bp
+  k-mer depth  1.1x (k=99)
+  elapsed      0.2s   peak memory 100.00 MB

@@ -16,7 +16,7 @@ mk() {   # name, awk binary, coreutils flavour (uu | gnu)
     rm -rf "$d"; mkdir -p "$d"
     ln -s "$2" "$d/awk"
     for t in bash sed gzip grep df mv rm cp; do ln -s "/usr/bin/$t" "$d/$t"; done
-    for t in env dirname readlink nproc cat tee head od tr basename paste wc mkdir tail sort cut mktemp; do
+    for t in env dirname readlink nproc cat tee head od tr basename paste wc mkdir rmdir tail sort cut mktemp; do
         if [ "$3" = gnu ]; then ln -s "/usr/bin/gnu$t" "$d/$t"; else ln -s "/usr/bin/$t" "$d/$t"; fi
     done
     for t in bwa minimap2; do [ ! -e "$d/$t" ] || { echo "$t must not be in $d" >&2; exit 1; }; done

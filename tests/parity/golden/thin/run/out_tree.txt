@@ -2,6 +2,7 @@
 ./assembly.log
 ./assembly_graph.gfa
 ./assembly_stats.tsv
+./base_certainty.tsv
 ./contigs.fasta
 ./ends.tsv
 ./p2_edits.tsv

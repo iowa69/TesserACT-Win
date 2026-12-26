@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-# Run the REAL tesseract 1.6.2 script over the fixtures and record what it does.
+# Run the REAL tesseract 1.9.1b1 script over the fixtures and record what it does.
 #
 #   run_golden.sh [TOOLCHAIN] [all|noreal|only:<fixture>]
 #
@@ -17,14 +17,18 @@
 #
 # TOOLCHAIN names a directory under toolbin/ that holds symlinks to exactly the external
 # programs the script needs (bash env awk gzip paste df head od tr sed grep sort cut tee cat
-# wc mkdir mv rm tail basename dirname readlink nproc mktemp, plus cp for the stub engine).
+# wc mkdir rmdir mv rm tail basename dirname readlink nproc mktemp, plus cp for the stub engine).
 # The script runs with PATH set to that directory ONLY, so
 #   * bwa and minimap2 cannot be found (the Windows app has no mapper), and
 #   * the awk / coreutils flavour is chosen explicitly (native = what this machine resolves:
 #     gawk 5.4.0 + uutils coreutils 0.2.2; gnu-mawk = GNU coreutils 9.5 + mawk 1.3.4; ...).
 # The environment is emptied (env -i) except HOME, LANG=en_US.UTF-8, PATH, TESSERACT_ASM and
-# whatever a case adds. All paths given to the script are relative to this directory, so the
-# captured text carries no machine-specific path.
+# whatever a case adds. HOME is an empty folder: the script looks there for Plastr and for
+# organism models, and what this machine has installed must not show in a golden. All paths
+# given to the script are relative to this directory. Run it on an ordinary Linux file system: on
+# a Windows (NTFS) disk a folder has size 0, which changes the case directory_as_input. What still names a folder of this machine
+# (cmd.txt, the environment of the engine calls, the engine's report) is rewritten to neutral
+# names at the end of each case: /work/wrapper, /work/tesseract-VERSION, /opt/tesseract, /home/user.
 #
 # Each case writes golden/<fixture>/<invocation>/
 #   cmd.txt  exit_status.txt  stdout.txt  stderr.txt
@@ -52,8 +56,18 @@ for m in bwa minimap2; do
     [ -z "$(PATH="$BIN" command -v "$m")" ] || { echo "$m is visible in $BIN" >&2; exit 2; }
 done
 ASM_USE="$ASM_REAL"; TMO=900; KEEP_OUT=0
-LANG_USE=en_US.UTF-8; HOME_USE="$HOME"; SCRIPT_USE="$SCRIPT"
+LANG_USE=en_US.UTF-8; HOME_DEFAULT="$W/out/home"; HOME_USE="$HOME_DEFAULT"; SCRIPT_USE="$SCRIPT"
+mkdir -p "$HOME_DEFAULT"
+VERSION="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$SCRIPT")"
 ncase=0
+
+# neutral DIR: take the folders of this machine out of every file of a case
+neutral() {
+    find "$1" -type f -exec sed -i \
+        -e "s|$HOME_DEFAULT|/home/user|g" -e "s|$GOLD|/work/wrapper/golden|g" -e "s|$ASM_REAL|/opt/tesseract/tesseract-asm|g" \
+        -e "s|$(dirname "$SCRIPT")|/work/tesseract-$VERSION|g" -e "s|$W|/work/wrapper|g" {} +
+    if grep -rqF -- "$REPO" "$1"; then echo "a path of this machine is left in $1" >&2; exit 2; fi
+}
 
 want() { case "$MODE" in only:*) [ "${MODE#only:}" = "$1" ] ;; *) true ;; esac; }
 
@@ -68,6 +82,9 @@ c() {
     for a in "$@"; do { [ "$prev" = "-o" ] || [ "$prev" = "--out" ]; } && out="$a"; prev="$a"; done
     [ -n "$out" ] && [ "$KEEP_OUT" = 0 ] && rm -rf "${W:?}/$out"
     if [ "$ASM_USE" = "$FAKE" ]; then mkdir -p "$g/calls"; xenv+=("FAKE_REC=$g/calls"); fi
+    for a in ${xenv[@]+"${xenv[@]}"}; do     # USER_FILES=a,b: files that are in OUT before the script runs
+        case "$a" in USER_FILES=*) mkdir -p "$W/$out"; for a in ${a#USER_FILES=}; do echo "a file of the user" > "$W/$out/$a"; done ;; esac
+    done
     {   printf 'cd %q && env -i HOME=%q LANG=%q PATH=%q TESSERACT_ASM=%q' "$W" "$HOME_USE" "$LANG_USE" "$BIN" "$ASM_USE"
         [ ${#xenv[@]} -gt 0 ] && printf ' %q' "${xenv[@]}"
         printf ' %q' "$SCRIPT_USE"; [ $# -gt 0 ] && printf ' %q' "$@"; printf '\n'; } > "$g/cmd.txt"
@@ -80,11 +97,13 @@ c() {
         ( cd "$W/$out" && find . -mindepth 1 | LC_ALL=C sort | while IFS= read -r p; do
               if [ -d "$p" ]; then printf '%s/\n' "$p"; else printf '%s\n' "$p"; fi; done ) > "$g/out_tree.txt"
         mkdir -p "$g/engine_out"
-        for f in contigs.fasta scaffolds.fasta report.json p2_self_qa.tsv assembly.log \
-                 attempt1_default_k/contigs.fasta attempt1_default_k/assembly.log; do
+        for f in contigs.fasta scaffolds.fasta thin_contigs.fasta report.json p2_self_qa.tsv assembly.log \
+                 attempt1_default_k/contigs.fasta attempt1_default_k/assembly.log \
+                 attempt1_gc_default/contigs.fasta attempt1_gc_default/assembly.log; do
             [ -e "$W/$out/$f" ] && { mkdir -p "$g/engine_out/$(dirname "$f")"; cp "$W/$out/$f" "$g/engine_out/$f"; }
         done
     fi
+    neutral "$g"
     ncase=$((ncase+1))
     printf '%-28s %-24s exit %s\n' "$fx" "$inv" "$(cat "$g/exit_status.txt")"
 }
@@ -224,9 +243,7 @@ c _args directory_as_input -- check -1 fixtures/tiny29 -2 fixtures/tiny29/tiny_2
 ASM_USE=""
 c _args check_without_engine -- check -1 fixtures/tiny29/tiny_1.fq -2 fixtures/tiny29/tiny_2.fq
 ASM_USE="$ASM_REAL"
-TMO=10
-c _args option_without_value_HANGS -- check -1 fixtures/tiny29/tiny_1.fq -2
-TMO=900
+c _args option_without_value -- check -1 fixtures/tiny29/tiny_1.fq -2
 
 # ===================================================== postflight branches (stub engine)
 pf ok ok --
@@ -263,6 +280,27 @@ pf kdepth_1.9 kdepth_1.9 --
 pf kdepth_1.9_gs0.002 kdepth_1.9 -- --genome-size 0.002
 pf kdepth_2.0 kdepth_2.0 --
 pf rcfail_signature rcfail_signature --
+pf short_pieces short_pieces --
+pf short_pieces_gs0.0077 short_pieces -- --genome-size 0.0077
+pf short_pieces_few short_pieces_few --
+pf short_pieces_and_alarm short_pieces_and_alarm --
+pf short_pieces_odd short_pieces_odd --
+pf second_organism second_organism --
+pf second_organism_uncertain second_organism_uncertain --
+pf second_organism_no_file second_organism_no_file --
+pf gc_bias gc_bias --
+pf gc_bias_extra_args gc_bias -- --mode careful -k 21,33,55,77
+pf gc_bias_1.8 gc_bias_1.8 --
+pf gc_bias_1.79 gc_bias_1.79 --
+pf gc_bias_text gc_bias_text --
+pf gc_bias_none gc_bias_none --
+pf gc_bias_retry_fails gc_bias_retry_fails --
+pf gc_bias_engine_fails gc_bias_engine_fails --
+pf thin_then_gc thin_then_gc --
+pf thin_then_gc_k_given thin_then_gc -- -k 21,33
+pf thin_fails_then_gc_fails thin_fails_then_gc_fails --
+pf user_files_thin_then_gc thin_then_gc "USER_FILES=notes.txt .hidden assembly_stats.tsv" --
+pf user_files_thin_fails retry_rcfail "USER_FILES=notes.txt report.html p2_self_qa.tsv" --
 pf env_override ok TESSERACT_P2_CIRC=off TESSERACT_DEEP_NORM=50 TESSERACT_P2_SPIKEIN= TESSERACT_UNRELATED=1 --
 pf env_user_sketch ok TESSERACT_P2_DETECT_SKETCH=/nonexistent/user.sketch TESSERACT_P2_DETECT_REPORT=0 --
 pf extra_args ok -- --mode careful --min-contig 500 -- -x --force -1 zzz --keep-going
@@ -282,7 +320,7 @@ if want _postflight; then
     NS="$W/$OUTROOT/_nosketch"; rm -rf "$NS"; mkdir -p "$NS/bin" "$NS/home"; cp "$SCRIPT" "$NS/bin/tesseract"
     SCRIPT_USE="$NS/bin/tesseract"; HOME_USE="$NS/home"
     pf no_sketch_installed detect_ecoli --
-    SCRIPT_USE="$SCRIPT"; HOME_USE="$HOME"
+    SCRIPT_USE="$SCRIPT"; HOME_USE="$HOME_DEFAULT"
 fi
 # A locale whose decimal separator is a comma (en_DK). gawk prints '.', mawk prints ','.
 LANG_USE=en_DK.UTF-8

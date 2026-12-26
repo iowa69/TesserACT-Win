@@ -6,7 +6,7 @@
     python3 make_fake_cases.py [OUTDIR]        (default: ./cases next to this file)
 
 Each directory is what tesseract-asm could leave in -o OUT. report.json follows the layout
-of the real 1.6.2 report (top-level keys one per line, the whole "p2" object on one line,
+of the real 1.9.1b1 report (top-level keys one per line, the whole "p2" object on one line,
 `"key": value` spacing) but carries only the keys the wrapper reads plus a few neighbours.
 """
 import os
@@ -49,21 +49,25 @@ def report(call="none", circ=0, lin=0, spike=0, verdict="pass", detect=True, ver
           % (0 if verdict == "pass" else 1, verdict, r3s, spike, spike * 5386, det))
     lines = ["{", '    "tool": "TesserACT",']
     if version:
-        lines.append('    "version": "1.6.2",')
+        lines.append('    "version": "1.9.1b1",')
     lines += ['    "mode": "standard",', p2, '    "assembly": {', '        "contigs": 3', "    }", "}"]
     return eol.join(lines) + eol
 
 
-def self_qa(completeness="0.99871", qv="47.13", alarm=0, lost=0, eol="\n"):
+def self_qa(completeness="0.99871", qv="47.13", alarm=0, lost=0, eol="\n", pieces=0):
     rows = [("k", 31), ("sample", 8), ("completeness", completeness), ("qv_read0", qv), ("qv_solid", "48.02"),
             ("missing_bp_est_3-10x", 12), ("solid_gt10x", 40), ("missing_gt10x", 5),
-            ("missing_bp_est_gt10x", lost), ("asm_bases_ge_minlen", 10000), ("lost_replicon_alarm", alarm)]
+            ("missing_bp_est_gt10x", lost), ("asm_bases_ge_minlen", 10000), ("lost_replicon_alarm", alarm),
+            ("short_only_bp_est_gt10x", pieces)]
     return "".join("%s\t%s%s" % (k, v, eol) for k, v in rows)
 
 
 LOG_TAIL = ("[1/7] loading reads\n      600 reads, 90,000 bases, max length 150, paired  [mode: standard]\n"
             "\n  contigs      %d\n  total length %s bp\n  k-mer depth  %sx (k=%d)\n  elapsed      0.2s   peak memory 100.00 MB\n")
 GFA = "H\tVN:Z:1.0\nS\t1\tACGT\n"
+GC_LINE = ("[evaluate] eval_gc_bias=9.99\n[gc-repeat] enabled=%d model=windowed applied=0 gc_bias=%s gc_p50=50 gc_p95=61 "
+           "spread=1.00 windows=463 freed=0\n[gc-repeat] enabled=0 gc_bias=7.77\n")
+THIN_LINE = "[thin-organism] certain=%d reason=depth thin_depth=%s main_depth=%s thin_bases=%d ratio=0.1\n"
 
 
 def main():
@@ -138,7 +142,7 @@ def main():
     put("scaffolds", std(**{"scaffolds.fasta": sc, "scaffolds.agp": "##agp-version\t2.1\n"}))
 
     # 14. minimal report: only "version"; no self-check table
-    put("minimal_report", std(**{"report.json": '{"version": "1.6.2"}\n', "p2_self_qa.tsv": None}))
+    put("minimal_report", std(**{"report.json": '{"version": "1.9.1b1"}\n', "p2_self_qa.tsv": None}))
 
     # 15. report without "version"
     put("no_version", std(**{"report.json": report(version=False)}))
@@ -159,6 +163,40 @@ def main():
     put("kdepth_2.0.retry", retry)
     put("rcfail_signature", std(_rc="1\n", **{"contigs.fasta": "", "_stderr.txt": LOG_TAIL % (0, "0", "0.0", 99)}))
     put("rcfail_signature.retry", retry)
+
+    # ---- added for 1.9.1b1: graph pieces behind the contigs, a second organism, GC coverage bias
+    pieces = [("NODE_4_length_310_cov_60.00_short", seq(rng, 310)), ("NODE_5_length_41_cov_9.00_short", seq(rng, 41))]
+    log3 = LOG_TAIL % (3, "10,000", "23.9", 99)
+    put("short_pieces", std(**{"contigs.fasta": fasta(ok_contigs + pieces), "p2_self_qa.tsv": self_qa(pieces=1250)}))
+    put("short_pieces_few", std(**{"contigs.fasta": fasta(ok_contigs + pieces[:1]), "p2_self_qa.tsv": self_qa(pieces=999)}))
+    put("short_pieces_and_alarm", std(**{"p2_self_qa.tsv": self_qa(alarm=1, lost=1800, pieces=5000)}))
+    # a name with "_short" in the middle is a contig; an empty piece is an empty record; a repeated name counts
+    put("short_pieces_odd", std(**{"contigs.fasta": fasta(ok_contigs + [("a_short_b", seq(rng, 90)), ("x_short", ""),
+                                                                        ("y_short", seq(rng, 70)), ("y_short", seq(rng, 70))])}))
+    thin = fasta([("THIN_1_length_1500", seq(rng, 1500)), ("THIN_2_length_1010", seq(rng, 1010))])
+    put("second_organism", std(**{"thin_contigs.fasta": thin, "_stderr.txt": log3 + THIN_LINE % (1, "12.50", "88.5", 2510)}))
+    put("second_organism_uncertain", std(**{"thin_contigs.fasta": thin, "_stderr.txt": log3 + THIN_LINE % (0, "12.50", "88.5", 2510)}))
+    put("second_organism_no_file", std(**{"_stderr.txt": log3 + THIN_LINE % (1, "12.50", "88.5", 2510)}))
+    biased = std(**{"_stderr.txt": GC_LINE % (0, "2.35") + log3})
+    robust = std(**{"contigs.fasta": fasta(ok_contigs[:2]), "_stderr.txt": GC_LINE % (1, "2.41") + LOG_TAIL % (2, "8,000", "23.9", 99)})
+    broken = std(_rc="4\n", **{"contigs.fasta": fasta(ok_contigs[2:]), "p2_self_qa.tsv": None, "leftover.tsv": "x\n",
+                               "_stderr.txt": "tesseract-asm: error: the second run failed\n"})
+    put("gc_bias", biased)
+    put("gc_bias.retry", robust)
+    put("gc_bias_1.8", std(**{"_stderr.txt": GC_LINE % (0, "1.8") + log3}))
+    put("gc_bias_1.8.retry", robust)
+    put("gc_bias_1.79", std(**{"_stderr.txt": GC_LINE % (0, "1.79") + log3}))
+    put("gc_bias_text", std(**{"_stderr.txt": GC_LINE % (0, "1.8.0") + log3}))      # no number: compared as text
+    put("gc_bias_text.retry", robust)
+    put("gc_bias_none", std(**{"_stderr.txt": "[gc-repeat] enabled=0 gc_bias=nan windows=0\n" + log3}))
+    put("gc_bias_retry_fails", biased)
+    put("gc_bias_retry_fails.retry", broken)
+    put("gc_bias_engine_fails", std(_rc="3\n", **{"_stderr.txt": GC_LINE % (0, "2.35") + "tesseract-asm: error\n"}))
+    thin_biased = std(**{"contigs.fasta": fasta(small), "_stderr.txt": GC_LINE % (0, "2.35") + LOG_TAIL % (1, "500", "1.1", 99)})
+    put("thin_then_gc", thin_biased)
+    put("thin_then_gc.retry", robust)
+    put("thin_fails_then_gc_fails", thin_biased)
+    put("thin_fails_then_gc_fails.retry", broken)
     print("cases written to %s" % root)
 
 

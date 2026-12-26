@@ -1,98 +1,172 @@
+[config] TESSERACT_BASE_CERTAINTY=1
+[config] TESSERACT_CHAIN_RIVAL=1
+[config] TESSERACT_CIRCLE_LR=1
+[config] TESSERACT_COPY_BASES=1
+[config] TESSERACT_CORE_WIRING=1
 [config] TESSERACT_DEEP_NORM=3e+01
 [config] TESSERACT_DEEP_NORM_MATE=both
+[config] TESSERACT_DEEP_PASS=1
+[config] TESSERACT_DEEP_VISIBLE=1
+[config] TESSERACT_DROPOUT_SINGLE=1
+[config] TESSERACT_END_SOLVER=1
+[config] TESSERACT_GAPFILL_COPY=1
+[config] TESSERACT_GAPFILL_THREAD_WORD=1
+[config] TESSERACT_GAP_POSTERIOR=1
+[config] TESSERACT_LABEL_READS_ONLY=0
+[config] TESSERACT_LADDER_LEARN=1
+[config] TESSERACT_LAST_JOINS=1
+[config] TESSERACT_LOOP_RIVAL=0
+[config] TESSERACT_ONE_PLACE=1
 [config] TESSERACT_P2_CIRC=verify
 [config] TESSERACT_P2_DETECT_REPORT=1 (on)
-[config] TESSERACT_P2_DETECT_SKETCH=/work/tesseract-1.6.2/models/om2detect.sketch
+[config] TESSERACT_P2_DETECT_SKETCH=/work/tesseract-1.9.1b1/models/om2detect.sketch
 [config] TESSERACT_P2_ENDS=1 (on)
 [config] TESSERACT_P2_LIBGUARD=1 (on)
 [config] TESSERACT_P2_PROVENANCE=1 (on)
 [config] TESSERACT_P2_SELF_QA=1 (on)
 [config] TESSERACT_P2_SPIKEIN=1 (on)
 [config] TESSERACT_P2_TIPS_LOWERCASE=1 (on)
-[defaults] tie_ratio=3.000 common_prefix=250 prefix_min_body=reach min_fallback_dest=1000000000 require_support_single=1 exclude_shared_repeat_support=1 fixes=1 dropout_bridge=1
+[config] TESSERACT_POLISH_LOCUS=1
+[config] TESSERACT_REPEAT_JOINT=1
+[config] TESSERACT_REPLICON_TRUE_DEPTH=0
+[config] TESSERACT_ROUTE_SOLVER=1
+[config] TESSERACT_SCAFFOLD_ODDS=1
+[config] TESSERACT_SHORT_PIECES=1
+[config] TESSERACT_SINGLE_GUARD=1
+[config] TESSERACT_TANDEM_CERT=1
+[config] TESSERACT_TANDEM_CONTRARY=1
+[config] TESSERACT_TANDEM_COUNT=1
+[config] TESSERACT_THIN_ORGANISM=1
+[config] TESSERACT_TIPS=1
+[config] TESSERACT_TIP_OVERLAP=1
+[config] TESSERACT_WEAK_KMER=1
+[defaults] tie_ratio=3.000 common_prefix=250 prefix_min_body=reach min_fallback_dest=1000000000 require_support_single=1 exclude_shared_repeat_support=1 fixes=1 dropout_bridge=1 gap_close=10 gap_close_stub=3 gapfill_unspanned=0 gapfill_floor1=0 gapfill_multik=0 gapfill_overlap=0 gapfill_original=0
 [fixes-emit] umbrella=1 polish_skip_n=1 gapfill_strict_budget=1 gapfill_backoff=60 gapfill_skip_input_n=1 boundary_safe_trim=1 trim_copy_guard=1 split_postprocess=1 agp_gfa_v2=1
 [1/7] loading reads
+[qualitypolish] retained_original=1 reads=600 bases=90000 bytes=123760 phred_offset=33 missing_quality=255
 [seqio] files=2 records=600 interrecord_blank_lines=0 dot_suffix_mate_pairs=0
       600 reads, 90,000 bases, max length 150, paired  [mode: standard]
 [2/7] read error correction (k=21, trust cutoff auto, graph cutoff auto)
+  k=21  [weak_kmer_rates] all=7.31e-02 confident=1.53e-03 (7/8620) other=1.00e+00 (0/0)
+  k=21  [weak_kmer] mode=1 cutoff=2 vacant=404 clean=238 witnesses=34 onto_tip=90 onto_occupied=4 joins=22 false_share=6.56e-03 admit=3 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=12 weak_rival=4 unsure_bases=3 minority_read=0 kmers=26 error_rate=7.31e-02 own_flank=0
   [deep_norm] sel=30.0 target=2.0 peak=4.0 candidates=0 dropped=0
   [deep_norm_counts] enabled=1 ran=1 rule=both selected_pairs=0 thinned_pairs=0 selected_single=0 thinned_single=0 masked_reads=0
   [ec_cap_mask] enabled=1 capTruncatedWalks=0 capStops=0 basesMaskedAtCap=0
-      6 bases corrected in 5 reads (353 had no trusted anchor), 0.0s
-      18,637 bases masked as unvouchable (20.71% of input)
+      12 bases corrected in 10 reads (353 had no trusted anchor), 0.0s
+      18,278 bases masked as unvouchable (20.31% of input)
 [3/7] de Bruijn iterations
+  k=21  [weak_kmer] mode=1 cutoff=2 vacant=208 clean=192 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
   k=21  [carrygate] enabled=1 mode=1 carriedKmers=0 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=21  count 0.0s  distinct=52,705 solid=6,194 cutoff=2 peak=4.0
-  k=21  graph 0.0s    built                  unitigs=105      total=8294         N50=87         medCov=2.0
-  k=21  deadends before cleaning: 210
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=210     unitigs=105      N50=87
+  k=21  count 0.0s  distinct=52,735 solid=6,342 cutoff=2 peak=4.0
+  k=21  graph 0.0s    built                  unitigs=104      total=8422         N50=88         medCov=2.0
+  k=21  deadends before cleaning: 208
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=208     unitigs=104      N50=88
   k=21  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=21  [joindeadends] requested=31 effective=0 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=21  [gapclose] off nominatorFix=1
+  k=21  gap close: 0 bridged from 35 nominated end-pairs (0 overlaps tested), 0.0s
+  k=21  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=35 nominated=25 tested=0 bridged=0 tips=208 walked=208 ambiguousKmers=0 strandRejects=0
+  k=21  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=21  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=21  simplify 0.0s    simplified             unitigs=105      total=8294         N50=87         medCov=2.0
+  k=21  simplify 0.0s    simplified             unitigs=104      total=8422         N50=88         medCov=2.0
   k=33  carry weight raised to 4 (projected peak at final k=99 is 1.6 < 25.0)
-  k=33  [carrygate] enabled=1 mode=1 carriedKmers=4952 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=33  count 0.0s  distinct=46,944 solid=4,952 cutoff=2 peak=8.0
-  k=33  graph 0.0s    built                  unitigs=103      total=8248         N50=87         medCov=6.0
-  k=33  deadends before cleaning: 206
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=206     unitigs=103      N50=87
+  k=33  [weak_kmer] mode=1 cutoff=2 vacant=204 clean=142 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
+  k=33  [carrygate] enabled=1 mode=1 carriedKmers=5112 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
+  k=33  count 0.0s  distinct=47,010 solid=5,112 cutoff=2 peak=8.0
+  k=33  graph 0.0s    built                  unitigs=102      total=8376         N50=88         medCov=6.0
+  k=33  deadends before cleaning: 204
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=204     unitigs=102      N50=88
   k=33  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=33  [joindeadends] requested=31 effective=32 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=33  [gapclose] off nominatorFix=1
+  k=33  gap close: 0 bridged from 35 nominated end-pairs (0 overlaps tested), 0.0s
+  k=33  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=35 nominated=25 tested=0 bridged=0 tips=204 walked=204 ambiguousKmers=0 strandRejects=0
+  k=33  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=33  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=33  simplify 0.0s    simplified             unitigs=103      total=8248         N50=87         medCov=6.0
+  k=33  simplify 0.0s    simplified             unitigs=102      total=8376         N50=88         medCov=6.0
   k=55  carry weight raised to 4 (projected peak at final k=99 is 1.6 < 25.0)
-  k=55  [carrygate] enabled=1 mode=1 carriedKmers=2878 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=55  count 0.0s  distinct=36,917 solid=2,879 cutoff=2 peak=8.0
-  k=55  graph 0.0s    built                  unitigs=82       total=7307         N50=88         medCov=6.0
-  k=55  deadends before cleaning: 164
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=164     unitigs=82       N50=88
+  k=55  [weak_kmer] mode=1 cutoff=2 vacant=162 clean=40 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
+  k=55  [carrygate] enabled=1 mode=1 carriedKmers=3060 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
+  k=55  count 0.0s  distinct=37,049 solid=3,061 cutoff=2 peak=8.0
+  k=55  graph 0.0s    built                  unitigs=81       total=7435         N50=92         medCov=6.0
+  k=55  deadends before cleaning: 162
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=162     unitigs=81       N50=92
   k=55  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=55  [joindeadends] requested=31 effective=54 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=55  [gapclose] off nominatorFix=1
+  k=55  gap close: 0 bridged from 24 nominated end-pairs (0 overlaps tested), 0.0s
+  k=55  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=24 nominated=20 tested=0 bridged=0 tips=162 walked=162 ambiguousKmers=0 strandRejects=0
+  k=55  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=55  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=55  simplify 0.0s    simplified             unitigs=82       total=7307         N50=88         medCov=6.0
+  k=55  simplify 0.0s    simplified             unitigs=81       total=7435         N50=92         medCov=6.0
   k=77  carry weight raised to 4 (projected peak at final k=99 is 1.6 < 25.0)
-  k=77  [carrygate] enabled=1 mode=1 carriedKmers=1360 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=77  count 0.0s  distinct=27,581 solid=1,362 cutoff=2 peak=7.0
-  k=77  graph 0.0s    built                  unitigs=52       total=5314         N50=100        medCov=0.0
+  k=77  [weak_kmer] mode=1 cutoff=2 vacant=104 clean=2 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
+  k=77  [carrygate] enabled=1 mode=1 carriedKmers=1558 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
+  k=77  count 0.0s  distinct=27,753 solid=1,560 cutoff=2 peak=7.0
+  k=77  graph 0.0s    built                  unitigs=52       total=5512         N50=108        medCov=5.8
   k=77  deadends before cleaning: 104
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=104     unitigs=52       N50=100
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=104     unitigs=52       N50=108
   k=77  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=77  [joindeadends] requested=31 effective=76 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=77  [gapclose] off nominatorFix=1
+  k=77  gap close: 0 bridged from 15 nominated end-pairs (0 overlaps tested), 0.0s
+  k=77  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=15 nominated=12 tested=0 bridged=0 tips=104 walked=104 ambiguousKmers=0 strandRejects=0
+  k=77  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=77  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=77  simplify 0.0s    simplified             unitigs=52       total=5314         N50=100        medCov=0.0
+  k=77  simplify 0.0s    simplified             unitigs=52       total=5512         N50=108        medCov=5.8
   k=87  carry weight raised to 4 (projected peak at final k=99 is 1.6 < 25.0)
-  k=87  [carrygate] enabled=1 mode=1 carriedKmers=896 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=87  count 0.0s  distinct=23,572 solid=898 cutoff=2 peak=7.0
-  k=87  graph 0.0s    built                  unitigs=38       total=4166         N50=110        medCov=0.0
-  k=87  deadends before cleaning: 76
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=76      unitigs=38       N50=110
+  k=87  [weak_kmer] mode=1 cutoff=2 vacant=80 clean=2 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
+  k=87  [carrygate] enabled=1 mode=1 carriedKmers=1084 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
+  k=87  count 0.0s  distinct=23,744 solid=1,086 cutoff=2 peak=7.0
+  k=87  graph 0.0s    built                  unitigs=40       total=4526         N50=114        medCov=5.6
+  k=87  deadends before cleaning: 80
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=80      unitigs=40       N50=114
   k=87  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=87  [joindeadends] requested=31 effective=86 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=87  [gapclose] off nominatorFix=1
+  k=87  gap close: 0 bridged from 9 nominated end-pairs (0 overlaps tested), 0.0s
+  k=87  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=9 nominated=7 tested=0 bridged=0 tips=80 walked=80 ambiguousKmers=0 strandRejects=0
+  k=87  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=87  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=87  simplify 0.0s    simplified             unitigs=38       total=4166         N50=110        medCov=0.0
+  k=87  simplify 0.0s    simplified             unitigs=40       total=4526         N50=114        medCov=5.6
   k=99  carry weight raised to 4 (projected peak at final k=99 is 1.6 < 25.0)
-  k=99  [carrygate] enabled=1 mode=1 carriedKmers=548 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=99  count 0.0s  distinct=18,953 solid=549 cutoff=2 peak=7.0
-  k=99  graph 0.0s    built                  unitigs=23       total=2803         N50=118        medCov=0.0
-  k=99  deadends before cleaning: 46
-    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=46      unitigs=23       N50=118
+  k=99  [weak_kmer] mode=1 cutoff=2 vacant=50 clean=0 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
+  k=99  [carrygate] enabled=1 mode=1 carriedKmers=712 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
+  k=99  count 0.0s  distinct=19,115 solid=713 cutoff=2 peak=7.0
+  k=99  graph 0.0s    built                  unitigs=25       total=3163         N50=126        medCov=0.0
+  k=99  deadends before cleaning: 50
+    round 1  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=50      unitigs=25       N50=126
   k=99  [simplify_count_all] enabled=1 rounds=1 stoppedAtRho=0.400 hiddenStops=0
   k=99  [joindeadends] requested=31 effective=98 roundsSkipped=1 pairsFound=0 calls=0 joined=0
-  k=99  [gapclose] off nominatorFix=1
+  k=99  gap close: 0 bridged from 3 nominated end-pairs (0 overlaps tested), 0.0s
+  k=99  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=3 nominated=2 tested=0 bridged=0 tips=50 walked=50 ambiguousKmers=0 strandRejects=0
+  k=99  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=99  [hairpin_keep] enabled=1 kept=0 dropped=0
-  k=99  simplify 0.0s    simplified             unitigs=23       total=2803         N50=118        medCov=0.0
-[dropoutbridge] K=99 med=0.00 deadends=46 eligible=0 anchors=0 anchors_dropped=0 reads_hit=0 pairs_nominated=0 ref_minreads=0 ref_dup=0 ref_modal=0 ref_consensus=0 ref_competing=0 ref_overlap=0 ref_lowcx=0 ref_self=0 bridged=0 overlap_bridged=0 bp_added=0 seconds=0.00 min_reads=2 nominations=0 ends_noanchor=0 merged=0 raw_gap_votes=0 masked_hits=0 rss_delta_mb=0.0 enabled=1
+  k=99  simplify 0.0s    simplified             unitigs=25       total=3163         N50=126        medCov=0.0
+[gap-posterior] mode=1 k=99 ends=50 interior=0 false_links=0 false_places=0 structural=1.00e+00 reach=273 overlap_null=1.00e+00 linked_pairs=0 around=0 copies=0 arrays=0 away=0 depth_scales=0 depth_spread=0.000 passed=0 joined=0 0.0s
+[dropout-single-cal] mode=1 usable=0 reads=600 mean_len=150.0 gap_max=30 eligible=600 exposed=0 chimeric_distant=0 chimeric_same=0 chimeric_flip=0 zone=35 same_bins=0,0,0,0,0,0,0,0 same_peak=0@0 flip_bins=0,0,0,0,0,0,0,0 flip_peak=0@0 indel_reads=0 detection=0.000 rate_distant_upper=1 rate_same_peak_upper=1 rate_flip_peak_upper=1 dead_ends=0 window_mass=0 controls=0 control_gap=30 theta_control=0.396 multiplier_mean=0.000 multiplier_below_quarter=0.0000 control_false=0 control_pair_mass=0 controls_crossed=0 ends_examined=0 ends_second_entry=0 ends_one_read=0 entry_groups=0 entry_stretch=0 block=256 depth_sigma=0.000,0.000,0.000,0.000,0.000 depth_pairs=0,0,0,0,0 upper_level=0.99 loss_ratio=100
+[single-guard-cal] interior_pairs=0 stray=0 stray_at_an_end=0 fragment_lengths=0
+[single-guard-cal] tandem_unit=1 other_length/reads by repeating bases: 8+:0/0 10+:0/0 12+:0/0 16+:0/0 24+:0/0
+[single-guard-cal] tandem_unit=2 other_length/reads by repeating bases: 8+:0/0 10+:0/0 12+:0/0 16+:0/0 24+:0/0
+[single-guard-cal] tandem_unit=3 other_length/reads by repeating bases: 8+:0/0 10+:0/0 12+:0/0 16+:0/0 24+:0/0
+[single-guard-cal] tandem_unit=4-6 other_length/reads by repeating bases: 8+:0/0 10+:0/0 12+:0/0 16+:0/0 24+:0/0
+[single-guard-cal] tandem_unit=7+ other_length/reads by repeating bases: 8+:0/0 10+:0/0 12+:0/0 16+:0/0 24+:0/0
+[dropout-single-ctl] cuts=0 used=0 crossed_once=0 recovered=0 refused_posterior=0 refused_abundance=0 refused_other=0 one_read_gap_bases=0 one_read_gap_errors=0 false_nominations=0 false_one_fragment=0 false_would_join=0 thin_window=0 false_thin_would_join=0 expected_false_nominations_upper=0 indel_crossings=0 end_to_interior=0 fragment_pairs=0 fragment_median=0 fragment_reach=1000
+[tips-bridge-sum] mode=1 tip_reads=0 leaving=0 nominations=0 pairs=0 one_fragment=0 copies_elsewhere=0 approved=0 crossed_by_several=0 by_one_and_pairs=0 by_one=0 qualities=0
+[dropout-single-sum] mode=1 candidates=0 approved=0
+[dropout-single-bridged] mode=1 approved=0 bridged=0
+[dropoutbridge] K=99 med=0.00 deadends=50 eligible=0 anchors=0 anchors_dropped=0 reads_hit=0 pairs_nominated=0 ref_minreads=0 ref_dup=0 ref_modal=0 ref_consensus=0 ref_competing=0 ref_overlap=0 ref_lowcx=0 ref_self=0 bridged=0 overlap_bridged=0 bp_added=0 seconds=0.00 min_reads=2 nominations=0 ends_noanchor=0 merged=0 raw_gap_votes=0 masked_hits=0 rss_delta_mb=0.2 enabled=1
+[tipov-summary] mode=1 K=99 deadends=50 pairs=0 eligible=0 voters=0 controls=0 error=0.00000 column_error=0.00000 shape=20.00 reach=0 anchors=0 anchors_shared=0 spans=0 span_lo=0 span_hi=0 chimera_upper=1 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.00
+[tips-summary] mode=1 K=99 deadends=50 pairs=0 eligible=0 voters=0 controls=0 error=0.00000 column_error=0.00000 shape=20.00 reach=0 anchors=0 anchors_shared=0 spans=0 span_lo=0 span_hi=0 chimera_upper=1 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.00
+[core-wiring] mode=1 rounds=0 cores=0 loops=0 split=0 copies=0 merged=0 windows=0 rate=0.000 rho=0.00 eta=0.0000 max_insert=0 thin_paths=0 contrary=0 of 0 seconds=0.0
 [4/7] paired-end repeat resolution
-[resolver] run=1 theta=6.0000 repeatThreshold=9.6000 estimator=weighted legacyMedian=0.0000 population=23
+[resolver] run=1 theta=6.0000 repeatThreshold=9.6000 estimator=weighted legacyMedian=0.0000 population=25
+[gc-repeat] enabled=0 model=windowed applied=0 gc_bias=1.00 gc_p50=50 gc_p95=58 spread=1.00 windows=25 freed=0 freed_bp=0 added=0 added_bp=0 curve=30:1.00,32:1.00,34:1.00,36:1.00,38:1.00,40:1.00,42:1.00,44:1.00,46:1.00,48:1.00,50:1.00,52:1.00,54:1.00,56:1.00,58:1.00,60:1.00,62:1.00,64:1.00,66:1.00,68:1.00,70:1.00
+[deep-visible] mode=1 pairs=300 thinned=0 visible=300 fits=0 share_all=0.0000 share_visible=0.0000 tail=1 proven=0
       insert size could not be estimated; using graph topology only
-      12 reads anchored, 5 linking pairs, 6 distinct links
-[readthread] reads=600 acceptedReads=0 molecules=0 fresh=0 pairedExcluded=0 routes=0 unknown=242 noFlanks=358 noExact=0 ambiguous=0 searchLimited=0 mateDuplicates=0 conflictingMates=0
+      14 reads anchored, 5 linking pairs, 6 distinct links
+[readthread] reads=600 acceptedReads=0 molecules=0 fresh=0 pairedExcluded=0 routes=0 unknown=239 noFlanks=361 noExact=0 ambiguous=0 searchLimited=0 mateDuplicates=0 conflictingMates=0
+[tandem-loci] mode=1 loci=0 certified=0 undecided=0 alpha=0.01 maxCopies=1 flank=2 seconds=0.00
+[rival-cal] loop=0 chain=1 ready=0 singleCopy=0 singleCopyBp=0 sameUnitigFragments=0 chimericPairs=0 chimericDensity=0 anchoredReadsPerBp=0.0000 alpha=0.01 minControls=64 slots=256
+[deep-pass] mode=1 run=0 reason=no_pair_model
 [readthread-result] nominations=0 conflictingPorts=0 joins=0
+[tandem-result] mode=1 guardLifted=0 guardKept=0 tieResolved=0 redirected=0 refutedKept=0 joins=0
+[chain-rival-result] mode=1 candidates=0 subsumed=0 kept=0 evaluations=0 removed=0 joins=0
 [onesidedtie] weakNominations=0 weakJoins=0 refusedLongBranching=0 refusedTwoSided=0 refusedPartnerNotDecisive=0 threadPreferred=0 long=2000 enabled=0
 [tiesingleexit] exempted=0 refusedLong=0 long=0 enabled=0
 [fallbackmatching] kept=0 refused=0 enabled=0
@@ -107,8 +181,10 @@
 [mirrorroute] run=1 enabled=1 disagreements=0 choseBack=0
 [pairprefix] m=0 mode=node anchors=0 ends=0 capped=0 zero=0 bp_walk=0 bp_kept=0 mates=0 enabled=0
 [endext] budget=250 min_body=1000 ends_checked=0 ends_skipped_short_body=0 certified=0 flow=0.80 anchor_stops=0 flow_stops=0 no_revisit=0 revisit_stops=0 enabled=1
+[route-solver] mode=1 k=99 knots=0 asked=0 base_depth=0.0 pairs=0 sample=0 read=0.0s learn=0.0s solve=0.0s idle=library guard
+[route-solver-result] mode=1 k=99 exits=0 walks=0 engine_at_agreed_exits:
       0 paths, 0 joins, 0.0s
-[p2-r2] enabled=1 evaluated=1 fired=1 reason=2 pairs=300 same_unitig=1 inward=1 outward=0 dovetail=0 same_strand=0 fr_observations=0 outward_frac=0.0000 fr_fit=0.0000
+[p2-r2] enabled=1 evaluated=1 fired=1 reason=2 pairs=300 same_unitig=2 inward=2 outward=0 dovetail=0 same_strand=0 fr_observations=0 outward_frac=0.0000 fr_fit=0.0000
       library guard: 0.0% of oriented pairs point outward, FR model fitted on 0.0% of pairs -- no pair-based joins or circle calls
 [om2-close] enabled=0 clusters=0 bridges=0 forced=0 pair_thread=0 tiebreak=0 open=0 budget_refused=0 hairpin_refused=0 fills_contig=0 fills_genome=0 alloc_pair=0 alloc_thread=0 alloc_prior=0 alloc_multiplicity=0 alloc_consensus=0 variant_sites=0 circles_tested=0 circles_closed=0 rotated=0 abstain_tangled=0 | junctions=0 wraps=0 anchored=0 unanchored=0 tiebreak_unverified=0 cyclic=0 double_use=0 no_walk=0 flank_mismatch=0 overlap=0 length_inconsistent=0 fill_bp_contig=0 fill_bp_genome=0 prior_noflip=0 budget_exhausted=0 circles_contig=0 circles_overlap=0 c1_attached=0 c1_refused=0 c1_gated=0 wraps_open=0 variant_rows=0 prior_loaded=0 dnaa_loaded=0 seconds=0.0
 [gapfill-budget] strict=1 truncated=0 truncAccepted=0 truncRefused=0 capped=0 cappedAccepted=0 searches=0
@@ -120,22 +196,26 @@
 [gapflank-restore] records=0 nRuns=0 restored=0 restoredBases=0 nDelta=0 unmatchedRecords=0 ambiguous=0
 [polish-n] skip_n=1 n_positions_with_votes=0 would_replace=0 replaced=0 n_runs=0 runs_touched=0 runs_fully_replaced=0
 [dedup] queried=0 exact_searches=0 dropped=0 dropped_bp=0
+[thin-organism] certain=0 main_depth=0.0 main_bases=0 thin_records=0 thin_bases=0 thin_depth=0.0 thin_parts=0
 [7/7] writing output
 [outputs] stale_removed=0
+[copy-bases] pairs=0 insert=0-0 depth=0 shape=0.0 unique=0.000 two_letter_columns=0 stands=0 open=0 clash=0 refuted=0 changed=0 seconds=0.0 idle=no usable pairs
+[base-certainty] mode=1 pairs=0 reads_placed=0 by_mate=0 ambiguous=0 insert=0-0 columns=0 judged=0 unseen=0 learned=0 error_q10=0.1 error_q20=0.01 error_q30=0.001 error_q36=0.000251 molecule=1e-05 weak_site=0.01 strand_site=1e-05 second=0.0001 contested=0 contested_wrong=0 masked=0 doubtful=0 mixed=0 foreign=0 expected_wrong_left=0.00 seconds=0.0 idle=no-input
 [splitpost] enabled=1 pieces=0 multi_piece_scaffolds=0 dropped_short=0 dropped_short_bp=0 dropped_dup=0 dropped_dup_bp=0 circular_tags_dropped=0 cov_relabelled=0 cov_fallback=0
 [boundarytrim] enabled=1 trims=0 bp_trimmed=0 boundary_bp_kept=0 equal_len_flips=0 skipped_short=0
 [trimguard] enabled=1 components=0 nonbipartite=0 guard_differs=0 guard_applied=0 evidence_refused=0 evidence_switched=0 ends_rescued=0 release_cuts_avoided=0
       circles (verify): 0 candidates, 0 written circular, 0 linear
 [p2-r3] enabled=1 mode=2 candidates=0 closure_self=0 closure_via=0 closure_repeat_end=0 closure_none=0 closure_nopath=0 closure_ends_changed=0 closure_gapped=0 isolated=0 pass_j=0 pass_x=0 verified=0 written_circular=0 written_linear=0 closed=0 trim_records=0 trim_bp=0 insert_records=0 insert_bp=0 kminus1_trims=0 scaffold_claims_dropped=0 reads_placed=0 window_hi=0
 [p2-f5] enabled=1 screened=0 spikein=0 spikein_bp=0 spikein_circular=0
+[short-pieces] considered=25 written=25 bases=3163
       out/very_thin/run/contigs.fasta
-      out/very_thin/run/assembly_graph.gfa  (23 segments, 0 links)
+      out/very_thin/run/assembly_graph.gfa  (25 segments, 0 links)
 [agpgfa] enabled=1 W=0 W_partner=0 W_unlisted=0 N_paired=0 N_unspecified=0 P_emitted=0 P_dropped=0
 [om2-out] enabled=0 records=0 chr_records=0 circular=0 rotated=0 genome_only_joins=0 fills=0 allocated_bp=0 agp_evidence_gaps=0 detect_score=NA detect_second=NA seams=0 unrecorded=0 ambiguous=0 scaffold_splits=0 broken=0 variant_rows=0 agp_evidence=0 owned_by_c1=0 overlap_trimmed=0 reversed=0
 [om2-clonal] enabled=0 ran=0 skip=- k=0 d_near=NA group=- records=0 candidates=0 ends_placed=0 proposals=0 mutual=0 refused_pairs=0 refused_graph=0 refused_size=0 refused_c1=0 cycle_cut=0 joins=0 joins_positional=0 joins_layout=0 joins_non_positional=0 no_fill=0 sized_graph=0 sized_nr=0 contra_checked=0 contra_broken=0 contra_kept_proven=0 chains=0 records_out=0 nrp=0 plasmid_tracks=0 plasmid_candidates=0 plasmid_mutual=0 plasmid_joins=0 refused_depth=0 annotated=0 confident=0 supported=0 provisional=0 gap_claims=0 ms=0 overlap_joins=0 overlap_c1_conflict=0 vouched=0 bracket_would=0 bracket_joins=0 merged=0 size_checked=0 size_agree=0 resized=0 walksize_checked=0 walksize_resized=0 walksize_links=0 kc2_checked=0 kc2_nofill=0 kc2_links=0 conf_capped=0 discord_events=0 discord=0 cap_walk_c1=0 unverified_broken=0 strict=0 strict_nr0=0 strict_checked=0 strict_broken=0 strict_refused=0 strict_periodic=0 strict_no_relative=0
 [p2-ends] enabled=1 lowercase=1 records=0 ends=0 tip_ends=0 tip_bases=0 lowercased_bases=0 unique=0 branching=0 repeat_only=0 none=0 na=0
 [p2-sqa] enabled=1 ran=1 completeness=0.00000 qv_read0=99.00 missing_gt10x_bp=0 missing_3_10x_bp=0 spike_solid=0 alarm=0
-[p2-prov] enabled=1 files=4 bytes=3775427
+[p2-prov] enabled=1 files=4 bytes=10205477
 [p2-detect] enabled=1 ran=1 best=kpneumoniae best_score=0.0000 second=abaumannii second_score=0.0000 call=- mixture=0 model_applied=0
 [p2-readpass] enabled=1 files=2 reads=600 bases=90000
       out/very_thin/run/report.json
@@ -147,4 +227,4 @@
   N50          0 bp    N90 0 bp    L50 0
   GC           0.00%
   k-mer depth  0.0x (k=99)
-  elapsed      0.2s   peak memory 103.47 MB
+  elapsed      0.2s   peak memory 47.30 MB

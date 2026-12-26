@@ -1,0 +1,16 @@
+TesserACT 1.9.1b1 run summary
+  reads    fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
+  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1-fake
+  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check) + GC-robust profile + self-calibration
+  preflight preflight: 0 failed, 1 warnings
+[vanilla assembly] out/_postflight/user_files_thin_then_gc
+  OK     exit status            0
+  OK     scaffolds.fasta        not written: every scaffold join was closed with sequence, contigs.fasta is complete
+  OK     contigs.fasta          2 contigs, 8000 bp; largest 5000; N50 5000 (L50 1); N90 3000 (L90 2)
+  OK     self-check             k-mer completeness 0.99871, QV 47.13; no high-copy sequence lost
+  OK     circles                0 replicons written circular (read-verified join), 0 circle candidates failed verification and were written linear
+  OK     map-back               skipped: install bwa or minimap2 to measure how many reads map back
+  OK     GC bias                2.41x more depth at the GC-rich tail than at the median GC: assembled again with the GC-robust profile (first attempt in attempt1_gc_default/)
+  WARN   thin data              the default k ladder assembled almost nothing; this result uses k = 21,33,55 (the first attempt is in attempt1_default_k/). Expect a fragmented assembly: sequence more deeply if you can
+
+postflight: 0 failed, 1 warnings (details above; this text is in out/_postflight/user_files_thin_then_gc/SUMMARY.txt)

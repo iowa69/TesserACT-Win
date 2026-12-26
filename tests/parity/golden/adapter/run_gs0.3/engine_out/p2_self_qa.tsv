@@ -37,3 +37,4 @@ missing_gt10x	4
 missing_bp_est_gt10x	32
 asm_bases_ge_minlen	300036
 lost_replicon_alarm	0
+short_only_bp_est_gt10x	0

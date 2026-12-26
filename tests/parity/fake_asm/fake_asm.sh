@@ -8,7 +8,7 @@
 #   FAKE_REC   directory where each call's argv and TESSERACT_* environment are recorded
 # Files _stderr.txt (written to stderr, i.e. into assembly.log) and _rc (exit status) in the
 # canned directory steer the call and are not copied.
-if [ "${1:-}" = "--version" ]; then echo "TesserACT 1.6.2-fake"; echo "stub engine"; exit 0; fi
+if [ "${1:-}" = "--version" ]; then echo "TesserACT 1.9.1b1-fake"; echo "stub engine"; exit 0; fi
 args=("$@"); out=""; k=""
 while [ $# -gt 0 ]; do
     case "$1" in -o) out="${2:-}"; shift 2 ;; -k) k="${2:-}"; shift 2 ;; *) shift ;; esac

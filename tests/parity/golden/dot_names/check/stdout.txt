@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/dot_names/dot_1.fq.gz + fixtures/dot_names/dot_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/dot_names/dot_1.fq.gz + fixtures/dot_names/dot_2.fq.gz
   OK     gzip                   'dot_1.fq.gz' is complete
   OK     gzip                   'dot_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

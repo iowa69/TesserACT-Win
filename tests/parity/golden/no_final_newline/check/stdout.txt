@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/no_final_newline/nonl_1.fq + fixtures/no_final_newline/nonl_2.fq
+TesserACT 1.9.1b1 preflight: fixtures/no_final_newline/nonl_1.fq + fixtures/no_final_newline/nonl_2.fq
   OK     format                 2000 read pairs, every record well-formed
   OK     pairing                mate names agree on every pair
   OK     quality                Phred+33 (codes 73-73 / 73-73)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-"""The port against the bash ``tesseract`` 1.6.2 script.
+"""The port against the bash ``tesseract`` 1.9.1b1 script.
 
 Three kinds of evidence:
 
@@ -12,8 +12,8 @@ Three kinds of evidence:
 * where bash, awk and gzip exist, the real script and the port are run side by side on
   three read sets, which proves that the goldens are what the script prints today.
 
-The cases are counted in ``test_how_many_cases``: 161 goldens, 17 of them belong to a
-command line and are skipped, 144 apply, 137 are identical and 7 differ on purpose
+The cases are counted in ``test_how_many_cases``: 182 goldens, 17 of them belong to a
+command line and are skipped, 165 apply, 158 are identical and 7 differ on purpose
 (departures F2 and F7 of the audit), each of which is asserted in its own test.
 """
 
@@ -72,18 +72,18 @@ def _explain(case: H.Case, outcome: H.Outcome, differences) -> str:
 
 def test_how_many_cases():
     """The numbers quoted in the report. A new golden must be sorted into one of the groups."""
-    assert len(CASES) == 161
+    assert len(CASES) == 182
     assert len(COMMAND_LINE) == 17
-    assert len(APPLICABLE) == 144
-    assert len(IDENTICAL) == 137
+    assert len(APPLICABLE) == 165
+    assert len(IDENTICAL) == 158
     assert sorted(DEPARTURES) == sorted(case.name for case in APPLICABLE if case.name in DEPARTURES)
     assert sum(1 for case in IDENTICAL if case.kind == "check") == 76
-    assert sum(1 for case in IDENTICAL if case.kind == "run") == 61
-    assert sum(1 for case in IDENTICAL if case.kind == "run" and case.stub) == 44
+    assert sum(1 for case in IDENTICAL if case.kind == "run") == 82
+    assert sum(1 for case in IDENTICAL if case.kind == "run" and case.stub) == 65
     # Every check and every postflight case the audit lists is among the ones compared.
     assert {case.name for case in COMMAND_LINE} == {
         "_args/check_missing_r2", "_args/check_not_first", "_args/check_without_engine", "_args/help",
-        "_args/models_help", "_args/no_arguments", "_args/option_without_value_HANGS", "_args/run_missing_out",
+        "_args/models_help", "_args/no_arguments", "_args/option_without_value", "_args/run_missing_out",
         "_args/threads_0", "_args/threads_4x", "_args/threads_abc", "_args/threads_empty",
         "_args/unknown_first_word", "_args/unknown_organism", "_args/version", "_args/version_v",
         "good/run_again_same_outdir"}
@@ -132,13 +132,14 @@ def test_departure_f7_folder_given_as_read_file(fixtures):
 # --------------------------------------------------------------------------- Windows wording on the goldens
 
 _REWORDED = {
+    "GC bias": "unique GC-rich sequence looks repetitive and contigs break there",
     "adapters": "trim them first (Remove adapters on the Trimming page)",
     "poly-G": "consider Trim poly-G tails on the Trimming page",
     "quality": "trim this sample first (Trimming page): trimming rewrites the qualities as Phred+33",
     "map-back": "not included in the Windows edition",
     "exit status": "/assembly.log)",
 }
-_LINUX_WORDS = ("fastp", "cutadapt", "seqtk", "bwa", "minimap2", "tesseract models", "--organism")
+_LINUX_WORDS = ("--gc-robust", "fastp", "cutadapt", "seqtk", "bwa", "minimap2", "tesseract models", "--organism")
 
 
 @pytest.mark.parametrize("case", [c for c in IDENTICAL if c.name != "_postflight/crlf_outputs"],
@@ -203,17 +204,18 @@ def _expected_environment(case: H.Case) -> dict:
 
 
 @pytest.mark.parametrize("case", [c for c in IDENTICAL if c.kind == "run" and c.stub], ids=lambda case: case.name)
-def test_recorded_engine_calls_agree_with_the_constants(case):
-    """``PROFILE_ENV`` and ``RETRY_ARGS`` are what the real script gave the engine."""
+def test_recorded_engine_calls_agree_with_the_constants(case, fixtures, tmp_path):
+    """``PROFILE_ENV``, ``RETRY_ARGS`` and ``GC_PROFILE_ENV`` are what the real script gave the engine, run by run."""
     calls = case.calls()
     assert calls, "the stand-in engine was not called in %s" % case.name
     first = ["-1", case.read1, "-2", case.read2, "-o", case.out, "-t", case.threads or calls[0][0][7]]
-    assert calls[0][0] == first + case.extra
-    if len(calls) == 2:
-        assert calls[1][0] == first + list(postflight.RETRY_ARGS) + case.extra
-    assert len(calls) <= 2
-    expected = _expected_environment(case)
-    for _argv, env in calls:
+    outcome = H.run_port(case, str(tmp_path), wording="upstream")
+    assert len(calls) == len(outcome.engine_calls) <= 3
+    assert outcome.engine_calls[0] == ([], {})
+    for (argv, env), (more, profile) in zip(calls, outcome.engine_calls):
+        assert argv == first + more + case.extra
+        assert more in ([], list(postflight.RETRY_ARGS)) and profile in ({}, dict(postflight.GC_PROFILE_ENV))
+        expected = dict(_expected_environment(case), **profile)
         seen = dict(env)
         if seen.get(postflight.DETECT_SKETCH_ENV, "").endswith("/models/om2detect.sketch"):
             seen[postflight.DETECT_SKETCH_ENV] = "<sketch>"
@@ -326,6 +328,11 @@ def test_constants_are_the_literals_of_the_script():
     with open(H.FINGERPRINT, "r", encoding="utf-8") as handle:
         literals = json.load(handle)["literals"]
     assert literals["profile"] == ["%s=%s" % pair for pair in postflight.PROFILE_ENV]
+    assert dict(pair.split("=") for pair in literals["gc_profile"] + literals["gc_profile_added"]) == \
+        dict(postflight.GC_PROFILE_ENV)
+    assert literals["gc_bias_min"] == [postflight.GC_BIAS_MIN]
+    assert literals["attempt_folders"] == sorted(postflight.ATTEMPT_DIRS)
+    assert literals["short_pieces_min"] == [str(postflight.SHORT_PIECES_MIN)]
     assert literals["profile_added_with_sketch"] == [
         '%s=1 "%s=$SKETCH"' % (postflight.DETECT_REPORT_ENV, postflight.DETECT_SKETCH_ENV)]
     assert dict(literals["organism_mb"]) == postflight.ORGANISM_GENOME_MB
@@ -338,6 +345,7 @@ def test_constants_are_the_literals_of_the_script():
     assert literals["retry_want"] == [str(postflight.RETRY_FRACTION)]
     assert set(literals["thresholds_awk"]) == {
         "a > %s" % readcheck.ADAPTER_LIMIT, "a > %s" % readcheck.POLYG_LIMIT, "d < %d" % postflight.RETRY_KMER_DEPTH,
+        "b >= m",
         "p < 95", "r < %s || r > %s" % (postflight.SIZE_LOW, postflight.SIZE_HIGH)}
     assert readcheck.N_LIMIT == readcheck.ADAPTER_LIMIT          # the script uses "a > 0.05" for both
     assert literals["disk_need"] == ['$(( ( $(wc -c < "$R1") + $(wc -c < "$R2") ) * 3 / 1024 + %d ))'
@@ -346,13 +354,14 @@ def test_constants_are_the_literals_of_the_script():
     assert names == {"file", "gzip", "pairing", "format", "quality", "read length", "depth", "adapters", "poly-G",
                      "N bases", "disk", "memory", "exit status", "scaffolds.fasta", "contigs.fasta", "size",
                      "report.json", "self-check", "circles", "spike-in", "library", "map-back", "thin data",
-                     "organism"}
+                     "organism", "second organism", "GC bias",
+                     "evaluation", "graph figure", "ledger"}      # the last three: options this program does not have
 
 
 # --------------------------------------------------------------------------- the real script, today
 
 _TOOLS = ("bash env awk gzip paste df head od tr sed grep sort cut tee cat wc mkdir mv rm tail basename dirname "
-          "readlink nproc mktemp cp").split()
+          "readlink nproc mktemp rmdir cp").split()
 _ENGINE = os.path.join(H.ROOT, "build", "engines", "linux", "tesseract-asm")
 
 
@@ -462,25 +471,23 @@ def test_real_script_and_port_agree_on_a_run_with_a_retry(engine_kind, fixtures,
     environment.update(postflight.PROFILE_ENV + postflight.detect_env(H.UPSTREAM_SKETCH))
     calls = []
 
-    def run_engine(more=()) -> int:
+    def run_engine(more, profile, _attempt) -> int:
         calls.append(more)
         if engine_kind != "real":
             return H.stub_engine(canned, ours, len(calls))
         with open(os.path.join(ours, "assembly.log"), "wb") as log:
             return subprocess.run([engine, "-1", one, "-2", two, "-o", ours, "-t", "4"] + list(more), cwd=H.HERE,
-                                  env=environment, stdout=log, stderr=subprocess.STDOUT, timeout=600).returncode
+                                  env=dict(environment, **dict(profile)), stdout=log, stderr=subprocess.STDOUT, timeout=600).returncode
 
-    status = run_engine()
-    retry = postflight.thin_retry_needed(ours, exit_code=status, genome_size_mb="0.3", stats_ran=check.has_statistics)
-    assert retry, "the very thin set must trigger the retry (assembled %d bp, k-mer depth %s)" % (
-        retry.assembled_bp, retry.kmer_depth)
-    stdout += readcheck.encode_text(retry.message + "\n")
-    postflight.keep_first_attempt(ours)
-    status = run_engine(postflight.RETRY_ARGS)
+    said = []
+    attempts = postflight.assemble(ours, run_engine, genome_size_mb="0.3", stats_ran=check.has_statistics,
+                                   say=said.append)
+    assert attempts.retried and calls == [(), postflight.RETRY_ARGS], "the very thin set must trigger the retry"
+    stdout += readcheck.encode_text("".join(line + "\n" for line in said))
     version = subprocess.run(["bash", engine, "--version"] if engine_kind != "real" else [engine, "--version"],
                              stdout=subprocess.PIPE, env=environment).stdout
-    summary = postflight.summarise(ours, read1=one, read2=two, exit_code=status, genome_size_mb="0.3",
-                                   engine_version=postflight.engine_version_line(version), retried=True,
+    summary = postflight.summarise(ours, read1=one, read2=two, exit_code=attempts.exit_code, genome_size_mb="0.3",
+                                   engine_version=postflight.engine_version_line(version), attempts=attempts,
                                    wording="upstream")
     stdout += summary.data
 

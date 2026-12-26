@@ -1,0 +1,4 @@
+[evaluate] eval_gc_bias=9.99
+[gc-repeat] enabled=0 model=windowed applied=0 gc_bias=2.35 gc_p50=50 gc_p95=61 spread=1.00 windows=463 freed=0
+[gc-repeat] enabled=0 gc_bias=7.77
+tesseract-asm: error

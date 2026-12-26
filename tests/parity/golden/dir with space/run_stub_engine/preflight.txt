@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/dir with space/my reads_1.fq.gz + fixtures/dir with space/my reads_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/dir with space/my reads_1.fq.gz + fixtures/dir with space/my reads_2.fq.gz
   OK     gzip                   'my reads_1.fq.gz' is complete
   OK     gzip                   'my reads_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed
@@ -8,6 +8,6 @@ TesserACT 1.6.2 preflight: fixtures/dir with space/my reads_1.fq.gz + fixtures/d
   WARN   depth                  about 0x for a 5 Mb genome (assumed; set --genome-size for a better estimate): too thin for a reliable assembly; expect many breaks
   OK     adapters               0.00% of read pairs with adapter read-through
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   7 GB free in out/dir with space/run stub engine
-  OK     memory                 8 GB available
+  OK     disk                   80 GB free in out/dir with space/run stub engine
+  OK     memory                 16 GB available
 preflight: 0 failed, 1 warnings

@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/blank_tail_both/blank_1.fq + fixtures/blank_tail_both/blank_2.fq
+TesserACT 1.9.1b1 preflight: fixtures/blank_tail_both/blank_1.fq + fixtures/blank_tail_both/blank_2.fq
   OK     format                 2001 read pairs, every record well-formed
   FAIL   pairing                the -2 file has 1 fewer reads than the -1 file (truncated, or not the mate file)
   OK     pairing                mate names agree on every pair

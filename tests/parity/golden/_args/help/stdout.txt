@@ -24,22 +24,54 @@ ASSEMBLY OPTIONS (rarely needed)
                        aggressive: collapses diverged repeat copies for contiguity
                        (about one more misassembly per genome)
   --min-contig N       shortest contig to report (default: 2k)
+  --gc-robust MODE     auto (default) | on | off. GC coverage bias (GC-rich fragments sequenced
+                       several times deeper than the rest, e.g. some NextSeq 2x300 libraries)
+                       makes error branches and unique GC-rich sequence look like repeats.
+                       on: judge them by local, not genome-wide, depth. auto: assemble once,
+                       and if the run measures gc_bias >= 1.8, assemble again with 'on'
+                       (the first attempt is kept in attempt1_gc_default/). off: never.
+  --self-calibration MODE   auto (default) | on | off. Before removing a weak branch, the
+                       assembler counts the reads that carry it on each strand and fits this
+                       library's own error model from its clear cases: a branch seen on one
+                       strand only is a sequencing error and is removed even when it is fairly
+                       deep; a branch both strands support is kept as the base rules decide.
+                       The fit switches itself off where errors and real sequence do not
+                       separate (shallow or strand-skewed reads); report.json 'selfcal' shows
+                       the formula. auto: only in the GC-robust assembly (--gc-robust on, or
+                       the auto re-assembly), so the GC bias check itself is unchanged.
+                       on: in every assembly. off: never.
   -k LIST              k-mer sizes, e.g. 21,33,55,77 (default: chosen from the read length)
   --max-memory GB      stop cleanly above this much memory (default: 80% of RAM)
   --map-polish bwa|bowtie2   polish against a full read alignment (needs the mapper)
   --no-scaffold, --no-polish, --no-gfa, --no-html     skip a step or an output
   --help-all           list every assembler setting
 
+REPORT OPTIONS (none of them changes contigs.fasta)
+  --evaluate MODE      auto (default) | on | off. Evaluate the finished assembly without a
+                       reference: the junctions each contig crosses, the read evidence for
+                       them and one integrity verdict, in report.html and report.json. Its read
+                       audit needs minimap2 or bwa. auto: on when one of them is on the PATH.
+                       on: also without a mapper (the read audit is then reported as not run).
+  --graph-figure MODE  auto (default) | on | off. Draw the assembly graph into report.html and
+                       graph.svg with Plastr. auto: on when plastr (with its 'draw' command,
+                       also in the 'plastr' conda environment) and node are found. on: try anyway; a figure that cannot be drawn
+                       is one line in the report, never a failed run.
+  --ledger             write decisions.tsv: one row for every decision the assembler took on a
+                       graph node or a join, with the numbers it was taken on
+
 RUN CONTROL
   --force              assemble even if the read check fails
   --keep-going         with --force, ignore failed output checks in the exit status
 
 OUTPUT (in OUTDIR)
-  contigs.fasta        the assembly
+  contigs.fasta        the assembly; records marked _short behind the contigs are graph pieces that no contig holds
+  thin_contigs.fasta   only when a second, thin organism is certain: its contigs, kept apart from the assembly
   scaffolds.fasta      contigs joined across gaps of estimated size (only when gaps remain)
   SUMMARY.txt          what was checked, every warning, and what to do about it
   report.html          the run in a browser; report.json for scripts
   assembly_graph.gfa   the assembly graph (opens in Bandage)
+  graph.svg            the picture of that graph shown in report.html (with --graph-figure)
+  decisions.tsv        the decision ledger (with --ledger; decisions.tsv.gz when TESSERACT_LEDGER_GZIP_BYTES made it)
 
 EXIT STATUS
   0 every check passed (warnings are in SUMMARY.txt), 1 a check failed, 2 usage error.

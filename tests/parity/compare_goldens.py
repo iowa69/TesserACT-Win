@@ -21,7 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MACHINE = re.compile(rb"^(  (?:OK|FAIL|WARN) +(?:disk|memory) +).*$", re.M)
-ENGINE = re.compile(rb"^(  version  tesseract [0-9.]+, engine ).*$", re.M)
+ENGINE = re.compile(rb"^(  version  tesseract [0-9a-z.]+, engine ).*$", re.M)
 NOISE = re.compile(rb"^(?:\S*tesseract: line \d+: .*|awk: .*|head: .*|cat: .*|gzip: .*|timeout: .*)\n", re.M)
 FILES = ("exit_status.txt", "stdout.txt", "stderr.txt", "preflight.txt", "SUMMARY.txt", "assembly_stats.tsv",
          "out_tree.txt")

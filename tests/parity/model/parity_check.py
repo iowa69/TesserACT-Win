@@ -36,7 +36,7 @@ FAKE = os.path.join(W, "fake_asm", "fake_asm.sh")
 
 # Cases where the model is MEANT to differ (specification, "fix deliberately"), or that it does not model.
 EXPECTED = {
-    "_args/option_without_value_HANGS": "script loops forever; port: usage error",
+    "_args/option_without_value": "the wording of the usage error",
     "_args/help": "usage text not modelled", "_args/no_arguments": "usage text not modelled",
     "_args/models_help": "models sub-command not modelled",
     "_args/unknown_organism": "organism models not in the Windows app",

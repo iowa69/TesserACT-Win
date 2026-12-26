@@ -39,7 +39,8 @@ def fingerprint(path):
 
     def grab(pattern, flags=0):
         return sorted(set(re.findall(pattern, text, flags)))
-    prof = re.search(r"PROFILE=\((.*?)\)", text, re.S)
+    prof = re.search(r"^PROFILE=\((.*?)\)", text, re.S | re.M)
+    gc_prof = re.search(r"^GC_PROFILE=\((.*?)\)", text, re.S | re.M)
     return {
         "sha256": hashlib.sha256(raw).hexdigest(),
         "lines": text.count("\n"),
@@ -48,6 +49,11 @@ def fingerprint(path):
         "sections_code_only": {k: sha(code(v)) for k, v in sections.items()},
         "literals": {
             "profile": prof.group(1).split() if prof else None,
+            "gc_profile": gc_prof.group(1).split() if gc_prof else None,
+            "gc_profile_added": grab(r"GCENVS\+=\((\w+=\w+)\)"),
+            "gc_bias_min": grab(r"^GC_BIAS_MIN=(\S+)", re.M),
+            "attempt_folders": grab(r"stash_attempt (attempt\w+)"),
+            "short_pieces_min": grab(r"\$\{crumbs:-0\}\" -ge (\d+)"),
             "profile_added_with_sketch": grab(r"PROFILE\+=\((.*?)\)"),
             "organism_mb": grab(r"(\w+)\) echo ([0-9.]+)"),
             "sample_rows": grab(r"n <= (\d+)"),

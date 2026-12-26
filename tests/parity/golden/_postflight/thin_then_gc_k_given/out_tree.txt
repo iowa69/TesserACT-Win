@@ -1,0 +1,14 @@
+./SUMMARY.txt
+./assembly.log
+./assembly_graph.gfa
+./assembly_stats.tsv
+./attempt1_gc_default/
+./attempt1_gc_default/assembly.log
+./attempt1_gc_default/assembly_graph.gfa
+./attempt1_gc_default/contigs.fasta
+./attempt1_gc_default/p2_self_qa.tsv
+./attempt1_gc_default/report.json
+./contigs.fasta
+./p2_self_qa.tsv
+./preflight.txt
+./report.json

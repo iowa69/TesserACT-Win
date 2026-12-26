@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/good/good_1.fq.gz + fixtures/good/good_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/good/good_1.fq.gz + fixtures/good/good_2.fq.gz
   OK     gzip                   'good_1.fq.gz' is complete
   OK     gzip                   'good_2.fq.gz' is complete
   OK     format                 60000 read pairs, every record well-formed

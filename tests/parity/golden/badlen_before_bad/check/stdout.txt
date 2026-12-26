@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/badlen_before_bad/bb_1.fq.gz + fixtures/badlen_before_bad/bb_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/badlen_before_bad/bb_1.fq.gz + fixtures/badlen_before_bad/bb_2.fq.gz
   OK     gzip                   'bb_1.fq.gz' is complete
   OK     gzip                   'bb_2.fq.gz' is complete
   FAIL   format                 1 malformed records (first at pair 11); is this FASTQ?

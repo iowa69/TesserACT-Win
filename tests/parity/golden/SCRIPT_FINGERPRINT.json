@@ -1,20 +1,28 @@
 {
- "lines": 415,
+ "lines": 685,
  "literals": {
   "adapter": [
    "AGATCGGAAGAGC"
   ],
+  "attempt_folders": [
+   "attempt1_default_k",
+   "attempt1_gc_default"
+  ],
   "check_names": [
+   "GC bias",
    "N bases",
    "adapters",
    "circles",
    "contigs.fasta",
    "depth",
    "disk",
+   "evaluation",
    "exit status",
    "file",
    "format",
+   "graph figure",
    "gzip",
+   "ledger",
    "library",
    "map-back",
    "memory",
@@ -25,6 +33,7 @@
    "read length",
    "report.json",
    "scaffolds.fasta",
+   "second organism",
    "self-check",
    "size",
    "spike-in",
@@ -38,12 +47,30 @@
    "SUMMARY.txt",
    "assembly.log",
    "assembly_stats.tsv",
-   "attempt1_default_k",
+   "bin",
    "contigs.fasta",
+   "decisions.tsv",
+   "decisions.tsv.gz",
+   "graph.svg",
    "p2_self_qa.tsv",
    "preflight.txt",
+   "report.html",
    "report.json",
-   "scaffolds.fasta"
+   "retry_failed.log",
+   "scaffolds.fasta",
+   "thin_contigs.fasta"
+  ],
+  "gc_bias_min": [
+   "1.8"
+  ],
+  "gc_profile": [
+   "TESSERACT_EC_RELATIVE=0.1",
+   "TESSERACT_BUBBLE_RELATIVE=0.3",
+   "TESSERACT_GC_AWARE_REPEAT=1",
+   "TESSERACT_CROSS_SOURCE_EXCLUSION=1"
+  ],
+  "gc_profile_added": [
+   "TESSERACT_SELFCAL=1"
   ],
   "organism_mb": [
    [
@@ -89,7 +116,10 @@
    "%.2f %.2f %d",
    "%c",
    "%d",
+   "%d %d %d %d %d %d %d\\n",
    "%d %d %d %d %d\\n",
+   "%d contigs (%.0f kb) at about %.0fx beside %.0fx are another organism, probably contamination: written to thin_contigs.fasta, not to contigs.fasta",
+   "'%s'",
    "pairs=%d bad=%d badlen=%d badrec=%d mism=%d bases=%d maxlen=%d meanlen=%.1f adapt=%.4f polyg=%.4f qmin=%d qmax=%d qmin2=%d qmax2=%d nfrac=%.5f short1=%d short2=%d firstm=%s\\n"
   ],
   "profile": [
@@ -111,9 +141,11 @@
   ],
   "report_json_keys": [
    "\"call\"",
+   "\"evaluation\"",
    "\"organism_detect\"",
    "\"r2\"",
    "\"spikein\"",
+   "\"verdict\"",
    "\"written_circular\"",
    "\"written_linear\""
   ],
@@ -126,9 +158,13 @@
   "sample_rows": [
    "200000"
   ],
+  "short_pieces_min": [
+   "1000"
+  ],
   "thresholds_awk": [
    "a > 0.02",
    "a > 0.05",
+   "b >= m",
    "d < 2",
    "p < 95",
    "r < 0.8 || r > 1.3"
@@ -137,10 +173,19 @@
    "[ \"$2\" -ge 64 ]",
    "[ \"$2\" -lt 33 ]",
    "[ \"$3\" -gt 74 ]",
+   "[ \"$EVALON\" -eq 1 ]",
+   "[ \"$FIGON\" -eq 1 ]",
    "[ \"$FORCE\" -eq 0 ]",
+   "[ \"$GCAPPLIED\" -eq 1 ]",
+   "[ \"$GCFAILED\" -eq 1 ]",
+   "[ \"$GCRETRIED\" -eq 1 ]",
    "[ \"$KEEPGOING\" -eq 1 ]",
+   "[ \"$LEDGER\" -eq 1 ]",
    "[ \"$RETRIED\" -eq 1 ]",
+   "[ \"$SELFCALON\" -eq 1 ]",
+   "[ \"$SELFCAL_IN_GC\" -eq 1 ]",
    "[ \"$TH\" -ge 1 ]",
+   "[ \"$THINFAILED\" -eq 1 ]",
    "[ \"$bad\" -eq 0 ]",
    "[ \"$badlen\" -eq 0 ]",
    "[ \"$depth\" -gt 400 ]",
@@ -151,32 +196,35 @@
    "[ \"$maxlen\" -ge 240 ]",
    "[ \"$mem_kb\" -ge 4194304 ]",
    "[ \"$mism\" -eq 0 ]",
+   "[ \"$nv\" -ge 18 ]",
    "[ \"$qok\" -eq 1 ]",
    "[ \"$rc\" -eq 0 ]",
    "[ \"$rc_v\" -eq 0 ]",
    "[ \"$tot\" -gt 0 ]",
    "[ \"${avail_kb:-0}\" -ge \"$need_kb\" ]",
+   "[ \"${crumbs:-0}\" -ge 1000 ]",
    "[ \"${got:-0}\" -lt \"$want\" ]",
    "[ \"${mem_kb:-0}\" -gt 0 ]",
    "[ \"${nreads:-0}\" -gt 0 ]",
    "[ \"${pairs:-0}\" -eq 0 ]",
+   "[ \"${shortn:-0}\" -gt 0 ]",
    "[ \"${spike:-0}\" -gt 0 ]"
   ]
  },
  "sections": {
-  "arguments": "69cca4c093d807084cbd21f868bc2e060736d48e6ad45d324d2154d114944880",
-  "assembly": "46359fc849c13959a2f939956513bc2b5b87a5ad18e8be602beacb43eff9a8c1",
-  "head": "f12d642d6d3fdbe09ea5902fb79c378d09d750b222ab83889caed338f135f9ee",
-  "postflight": "72e17aec297fa3b3c6a14799e4333b60ed2e297c0c4dec4f8695ceffa4920f1b",
+  "arguments": "41237edab6549e8f3469b3ce126cfb94c450a3c30bd6e39e839d07abec9e9bab",
+  "assembly": "2edcddad11c762bc3ab84d26d8490998faa022a230aca6ba5f234ee0d2935550",
+  "head": "c06ae5a04911d4f2af4916a19ff72dca48771f778e2b32edfaa650914439dca1",
+  "postflight": "9864ecde06b09beb0799ebc6e1497f93e34ff92bea88aa74ced9cfcb8d09602f",
   "preflight": "afb2120702d527fb49fd030278c17c82b3bcd07f04716ceb34a839e1e1446f2d"
  },
  "sections_code_only": {
-  "arguments": "6ec0abde475557a4a115e7bf1f1e703065513517e2240fdd8328fd93f150d5e4",
-  "assembly": "588327f3e18d10369001d6467f5ce1005a797990357b61929167752ca53c2ed1",
-  "head": "b484b231b619ada13d3b94e1fece28d51089f57a0bd00f614796ce7a8e73b270",
-  "postflight": "d3209da1735e3ff2ae0b95c7c7d736a157c3a45cf1dd0e985cdcb69f11868a01",
+  "arguments": "1b0c0569bb2b301f748715a103cda5939f6f37a930f5874628ddf326b408688e",
+  "assembly": "9709f0ffa1ddf07e7f001bb1f11a391ac7a47553c05d6130fd7ee82a28058c6e",
+  "head": "b9b9f5c5450c12c91826d65e0b9522c64d7aeafd4a29cb15b370c40734f19810",
+  "postflight": "940a38ec10f5e35d6d50cfca19069f952ebe422851556fff90fb0be2664aa690",
   "preflight": "0f487e04b782899bec475c6aecee2887b814e285578d05fd1b0df1e4a5445a56"
  },
- "sha256": "dfa075b96ca0cb1cfc8eabbf06c3bfab9e22257bfdb9eb648d9d7656d0086d4a",
- "version": "1.6.2"
+ "sha256": "e7071997a164a276791bdecbf9d5d900e40cf2c64e21f5e73855fbb61d610dea",
+ "version": "1.9.1b1"
 }

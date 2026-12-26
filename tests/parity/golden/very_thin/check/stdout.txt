@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
   OK     gzip                   'verythin_1.fq.gz' is complete
   OK     gzip                   'verythin_2.fq.gz' is complete
   OK     format                 300 read pairs, every record well-formed

@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/two_member/twomember_1.fq.gz + fixtures/two_member/twomember_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/two_member/twomember_1.fq.gz + fixtures/two_member/twomember_2.fq.gz
   OK     gzip                   'twomember_1.fq.gz' is complete
   OK     gzip                   'twomember_2.fq.gz' is complete
   OK     format                 20000 read pairs, every record well-formed

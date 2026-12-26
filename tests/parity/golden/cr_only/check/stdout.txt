@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/cr_only/cr_1.fq + fixtures/cr_only/cr_2.fq
+TesserACT 1.9.1b1 preflight: fixtures/cr_only/cr_1.fq + fixtures/cr_only/cr_2.fq
   FAIL   format                 1 malformed records (first at pair 1); is this FASTQ?
   OK     pairing                mate names agree on every pair
   OK     quality                Phred+33 (codes 999-0 / 999-0)

@@ -1,0 +1,10 @@
+./SUMMARY.txt
+./assembly.log
+./assembly_graph.gfa
+./attempt1_default_k.failed.log
+./contigs.fasta
+./notes.txt
+./p2_self_qa.tsv
+./preflight.txt
+./report.html
+./report.json

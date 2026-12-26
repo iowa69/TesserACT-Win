@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/qual_unsampled/qun_1.fq.gz + fixtures/qual_unsampled/qun_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/qual_unsampled/qun_1.fq.gz + fixtures/qual_unsampled/qun_2.fq.gz
   OK     gzip                   'qun_1.fq.gz' is complete
   OK     gzip                   'qun_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

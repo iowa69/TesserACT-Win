@@ -2,7 +2,7 @@
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
 """What the parity tests share: the fixtures, the golden cases, and the port driven like the script.
 
-The goldens under ``golden/`` were captured from the real bash ``tesseract`` 1.6.2 and are
+The goldens under ``golden/`` were captured from the real bash ``tesseract`` 1.9.1b1 and are
 never edited. Each case directory holds ``cmd.txt`` (the command that was run, with paths
 relative to this folder), what the script printed, its exit status and, for runs, the
 files it left behind.
@@ -48,12 +48,12 @@ UPSTREAM_SKETCH = os.path.join(ROOT, "engines", "tesseract", "upstream", "models
 PINNED_FREE_BYTES = 8 << 30
 PINNED_MEMORY_BYTES = 8 << 30
 #: What the stand-in engine prints for ``--version``.
-STUB_VERSION_LINE = "TesserACT 1.6.2-fake"
+STUB_VERSION_LINE = "TesserACT 1.9.1b1-fake"
 #: Files the wrapper writes itself; everything else in an output folder is the engine's.
 WRAPPER_FILES = ("preflight.txt", "SUMMARY.txt", "assembly_stats.tsv")
 
 _MACHINE = re.compile(rb"^(  (?:OK|FAIL|WARN) +(?:disk|memory) +).*$", re.M)
-_ENGINE_VERSION = re.compile(rb"^(  version  tesseract [0-9.]+, engine ).*$", re.M)
+_ENGINE_VERSION = re.compile(rb"^(  version  tesseract [0-9a-z.]+, engine ).*$", re.M)
 
 
 def mask(data: Optional[bytes], engine_version: bool = False) -> Optional[bytes]:
@@ -161,6 +161,11 @@ class Case:
         return os.path.basename(self.env.get("FAKE_SRC", ""))
 
     @property
+    def user_files(self) -> List[str]:
+        """Files that were in the output folder before the script ran."""
+        return self.env.get("USER_FILES", "").split()
+
+    @property
     def real_engine(self) -> bool:
         return self.kind == "run" and not self.stub
 
@@ -216,7 +221,7 @@ def _parse(case: Case) -> None:
         word = words[index]
         if word in _VALUE_OPTIONS:
             if index + 1 >= len(words):
-                case.kind, case.reason = "command-line", "an option without its value (the script hangs)"
+                case.kind, case.reason = "command-line", "an option without its value"
                 return
             values[_VALUE_OPTIONS[word]] = words[index + 1]
             index += 2
@@ -267,10 +272,10 @@ class Outcome:
     stdout: bytes
     files: Dict[str, Optional[bytes]]    # preflight.txt, SUMMARY.txt, assembly_stats.tsv (None: not written)
     tree: Optional[List[str]]            # what is in the output folder afterwards (None: a check)
-    engine_calls: int = 0
+    engine_calls: List[Tuple[List[str], Dict[str, str]]] = field(default_factory=list)   # what each run was given more
     preflight: Optional[readcheck.ReadCheck] = None
     postflight: Optional[postflight.Postflight] = None
-    retry: Optional[postflight.RetryDecision] = None
+    attempts: Optional[postflight.Attempts] = None
 
 
 def tree_of(folder: str) -> List[str]:
@@ -312,27 +317,34 @@ def stub_engine(canned: str, out_dir: str, call: int) -> int:
     return status
 
 
-def stored_engine(case: Case, out_dir: str, first_attempt: bool) -> int:
+def _attempts(case: Case) -> List[str]:
+    """The folders of first attempts a golden holds, in the order the script fills them."""
+    tree = case.tree() or []
+    return [name for name in postflight.ATTEMPT_DIRS if any(entry.startswith(name + "/") for entry in tree)]
+
+
+def stored_engine(case: Case, out_dir: str, call: int) -> int:
     """Lay down what the real engine left behind, from what the golden kept of it.
 
     The golden lists every file of the output folder (``out_tree.txt``) and keeps the ones
     the wrapper reads (``engine_out/``). Files it lists but did not keep get a stand-in
-    that is not empty, which is all the wrapper asks of them. With ``first_attempt`` the
-    files that ended up in ``attempt1_default_k/`` are put where the first engine run
-    wrote them. The exit status is the one the golden summary reports.
+    that is not empty, which is all the wrapper asks of them. The files that ended up in
+    the folder of a first attempt are put where that engine run wrote them; the last run
+    left what is beside those folders. Its exit status is the one the golden summary reports.
     """
-    prefix = postflight.FIRST_ATTEMPT_DIR + "/"
+    folders = _attempts(case)
+    mine = folders[call - 1] + "/" if call <= len(folders) else ""
     for entry in case.tree() or []:
-        if entry.endswith("/"):
+        if entry.endswith("/") or entry in WRAPPER_FILES:
             continue
-        inside = entry.startswith(prefix)
-        if inside != first_attempt or entry in WRAPPER_FILES:
+        where = next((name + "/" for name in folders if entry.startswith(name + "/")), "")
+        if where != mine:
             continue
         kept = case.golden("engine_out/" + entry)
-        target = entry[len(prefix):] if inside else entry
-        _put(os.path.join(out_dir, *target.split("/")), kept if kept is not None else b"not kept in the golden\n")
-    if first_attempt:
-        return 0                         # the script retries only after an exit status of 0
+        _put(os.path.join(out_dir, *entry[len(mine):].split("/")),
+             kept if kept is not None else b"not kept in the golden\n")
+    if mine:
+        return 0                         # the script goes on only after an exit status of 0
     summary = case.golden("SUMMARY.txt") or b""
     found = re.search(rb"^  (?:OK|FAIL) +exit status +(\d+)", summary, re.M)
     assert found, "no exit status line in the golden summary of %s" % case.name
@@ -348,6 +360,8 @@ def run_port(case: Case, workdir: str, wording: str = "upstream") -> Outcome:
         return Outcome(0 if check.ok else 1, check.data, {}, None, preflight=check)
     assert case.kind == "run", case.kind
     out_dir = os.path.join(workdir, *case.out.split("/"))
+    for name in case.user_files:
+        _put(os.path.join(out_dir, name), b"a file of the user\n")
 
     def collect(status: int, stdout: bytes, **more) -> Outcome:
         files: Dict[str, Optional[bytes]] = {}
@@ -367,30 +381,27 @@ def run_port(case: Case, workdir: str, wording: str = "upstream") -> Outcome:
         return collect(1, stdout, preflight=check)
     stdout += readcheck.encode_text("assembling into %s (vanilla) ...\n" % case.out)
 
-    has_first = any(entry.startswith(postflight.FIRST_ATTEMPT_DIR + "/") for entry in case.tree() or [])
+    said: List[str] = []
+    calls: List[Tuple[List[str], Dict[str, str]]] = []
 
-    def engine(call: int) -> int:
+    def engine(kmer_args, profile, _attempt: str) -> int:
+        calls.append((list(kmer_args), dict(profile)))
         if case.stub:
-            return stub_engine(os.path.join(FAKE_CASES, case.stub), out_dir, call)
-        return stored_engine(case, out_dir, first_attempt=has_first and call == 1)
+            return stub_engine(os.path.join(FAKE_CASES, case.stub), out_dir, len(calls))
+        return stored_engine(case, out_dir, len(calls))
 
-    calls = 1
-    status = engine(1)
-    retry = postflight.thin_retry_needed(out_dir, exit_code=status, engine_args=case.extra,
-                                         genome_size_mb=case.genome, stats_ran=check.has_statistics)
-    if retry:
-        stdout += readcheck.encode_text(retry.message + "\n")
-        postflight.keep_first_attempt(out_dir)
-        calls = 2
-        status = engine(2)
+    attempts = postflight.assemble(out_dir, engine, engine_args=case.extra, genome_size_mb=case.genome,
+                                   stats_ran=check.has_statistics, say=said.append)
+    stdout += readcheck.encode_text("".join(line + "\n" for line in said))
     summary = postflight.summarise(
-        out_dir, read1=case.read1, read2=case.read2, exit_code=status,
+        out_dir, read1=case.read1, read2=case.read2, exit_code=attempts.exit_code,
         engine_version=STUB_VERSION_LINE if case.stub else "TesserACT (masked)",
-        genome_size_mb=case.genome, engine_args=case.extra, retried=bool(retry), wording=wording,
+        genome_size_mb=case.genome, engine_args=case.extra, attempts=attempts, wording=wording,
         shown_out=case.out)
     stdout += summary.data
+    assert attempts.runs == len(calls)
     return collect(0 if summary.ok or case.keep_going else 1, stdout, engine_calls=calls, preflight=check,
-                   postflight=summary, retry=retry)
+                   postflight=summary, attempts=attempts)
 
 
 def expected_engine_calls(case: Case) -> int:
@@ -400,7 +411,7 @@ def expected_engine_calls(case: Case) -> int:
     tree = case.tree() or []
     if not any(entry == "assembly.log" for entry in tree):
         return 0
-    return 2 if any(entry.startswith(postflight.FIRST_ATTEMPT_DIR + "/") for entry in tree) else 1
+    return 1 + len(_attempts(case))
 
 
 def differences(case: Case, outcome: Outcome) -> List[str]:
@@ -417,6 +428,6 @@ def differences(case: Case, outcome: Outcome) -> List[str]:
                 out.append(name)
         if outcome.tree != case.tree():
             out.append("files left in the output folder")
-        if outcome.engine_calls != expected_engine_calls(case):
-            out.append("engine runs: %d, golden %d" % (outcome.engine_calls, expected_engine_calls(case)))
+        if len(outcome.engine_calls) != expected_engine_calls(case):
+            out.append("engine runs: %d, golden %d" % (len(outcome.engine_calls), expected_engine_calls(case)))
     return out

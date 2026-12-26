@@ -1,4 +1,4 @@
-TesserACT 1.6.2 preflight: fixtures/adapter/adapter_1.fq.gz + fixtures/adapter/adapter_2.fq.gz
+TesserACT 1.9.1b1 preflight: fixtures/adapter/adapter_1.fq.gz + fixtures/adapter/adapter_2.fq.gz
   OK     gzip                   'adapter_1.fq.gz' is complete
   OK     gzip                   'adapter_2.fq.gz' is complete
   OK     format                 60000 read pairs, every record well-formed
