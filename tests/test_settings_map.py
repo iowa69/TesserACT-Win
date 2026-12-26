@@ -34,7 +34,10 @@ HEAD = ["scepter", "-i", "/data/in_R1.fastq.gz", "-I", "/data/in_R2.fastq.gz",
         "-j", "trimming_report.json", "-h", "trimming_report.html", "-R", "KP_1",
         "-w", "8", "--no-color", "--no-summary", "--verbose"]
 
-#: scepter-port.md B1, "fully explicit form".
+#: The trimming flags of the standard: adapters (found automatically) and poly-G tails (automatic),
+#: no quality rule and no length rule.
+STANDARD = ["-Q", "-L"]
+#: The same with the three quality options ticked: scepter-port.md B1, "fully explicit form".
 EXPLICIT = ["--cut_tail", "--cut_tail_mean_quality", "10",
             "--qualified_quality_phred", "15", "--unqualified_percent_limit", "40",
             "--n_base_limit", "5", "--average_qual", "15", "--length_required", "50"]
@@ -51,10 +54,21 @@ def change(**kw) -> TrimSettings:
     return dataclasses.replace(TrimSettings(), **kw)
 
 
+def quality(**kw) -> TrimSettings:
+    """The standard with the three quality options ticked, and whatever else is asked for."""
+    return change(**{**dict(trim_low_quality_ends=True, remove_poor_reads=True, remove_short_reads=True), **kw})
+
+
 # --------------------------------------------------------------------------- scepter command
 
-def test_standard_command_is_the_fully_explicit_form():
-    assert sm.scepter_command("scepter", TrimSettings(), **IO) == HEAD + EXPLICIT
+def test_the_standard_removes_adapters_and_polyg_and_nothing_by_quality():
+    assert sm.scepter_command("scepter", TrimSettings(), **IO) == HEAD + STANDARD
+    ticked = {name for name, value in TrimSettings().to_dict().items() if value is True}
+    assert ticked == {"remove_adapters", "trim_polyg", "keep_trimmed_reads"}
+
+
+def test_the_quality_options_give_the_fully_explicit_form():
+    assert sm.scepter_command("scepter", quality(), **IO) == HEAD + EXPLICIT
 
 
 def test_always_quiet_colourless_verbose_and_named_reports():
@@ -78,26 +92,29 @@ def test_threads_are_capped_at_sixteen(threads, expected):
 
 def test_untick_remove_adapters_passes_A_and_no_custom_adapters():
     got = flags(change(remove_adapters=False))
-    assert got == ["-A"] + EXPLICIT
+    assert got == ["-A"] + STANDARD
     got = flags(change(remove_adapters=False, own_adapters=True,
                        adapter_r1="AGATCGGAAGAGCACACGTC", adapter_r2="AGATCGGAAGAGCGTCGTGT"))
-    assert got == ["-A"] + EXPLICIT
+    assert got == ["-A"] + STANDARD
     assert "-a" not in got and "--adapter_sequence_r2" not in got
 
 
-def test_untick_trim_low_quality_ends_drops_the_cut():
-    got = flags(change(trim_low_quality_ends=False))
+def test_trim_low_quality_ends_ticked_and_unticked():
+    got = flags(quality(trim_low_quality_ends=False))
     assert "--cut_tail" not in got and "--cut_tail_mean_quality" not in got
     assert got == EXPLICIT[3:]
+    assert flags(change(trim_low_quality_ends=True)) == EXPLICIT[:3] + STANDARD
 
 
 def test_end_quality_number():
-    got = flags(change(end_quality=20))
+    got = flags(quality(end_quality=20))
     assert got[:3] == ["--cut_tail", "--cut_tail_mean_quality", "20"]
+    assert flags(change(end_quality=20)) == STANDARD         # the number alone, box unticked
 
 
-def test_untick_remove_poor_reads_passes_Q_only():
-    got = flags(change(remove_poor_reads=False))
+def test_remove_poor_reads_unticked_passes_Q_only():
+    assert flags(change(remove_poor_reads=True)) == EXPLICIT[3:11] + ["-L"]
+    got = flags(quality(remove_poor_reads=False))
     assert got == ["--cut_tail", "--cut_tail_mean_quality", "10", "-Q", "--length_required", "50"]
     for gone in ("--average_qual", "--qualified_quality_phred", "--unqualified_percent_limit",
                  "--n_base_limit"):
@@ -105,17 +122,20 @@ def test_untick_remove_poor_reads_passes_Q_only():
 
 
 def test_quality_filter_numbers():
-    got = flags(change(min_mean_quality=20, base_quality=18, max_low_percent=30))
+    assert flags(change(min_mean_quality=20, base_quality=18, max_low_percent=30)) == STANDARD
+    got = flags(quality(min_mean_quality=20, base_quality=18, max_low_percent=30))
     assert got[got.index("--average_qual") + 1] == "20"
     assert got[got.index("--qualified_quality_phred") + 1] == "18"
     assert got[got.index("--unqualified_percent_limit") + 1] == "30"
     assert got[got.index("--n_base_limit") + 1] == "5"
 
 
-def test_untick_remove_short_reads_passes_L():
-    got = flags(change(remove_short_reads=False))
+def test_remove_short_reads_unticked_passes_L():
+    got = flags(quality(remove_short_reads=False))
     assert got[-1] == "-L" and "--length_required" not in got
-    assert flags(change(min_length=75))[-2:] == ["--length_required", "75"]
+    assert flags(change(remove_short_reads=True)) == ["-Q", "--length_required", "50"]
+    assert flags(quality(min_length=75))[-2:] == ["--length_required", "75"]
+    assert flags(change(min_length=75)) == STANDARD
 
 
 def test_untick_polyg_passes_G_and_ticked_passes_nothing():
@@ -125,19 +145,19 @@ def test_untick_polyg_passes_G_and_ticked_passes_nothing():
 
 
 def test_keep_trimmed_reads_is_not_a_scepter_matter():
-    assert flags(change(keep_trimmed_reads=False)) == EXPLICIT
+    assert flags(change(keep_trimmed_reads=False)) == STANDARD
+    assert flags(quality(keep_trimmed_reads=False)) == EXPLICIT
 
 
 def test_trim_starts_uses_the_quality_of_the_ends():
-    got = flags(change(trim_low_quality_starts=True))
+    got = flags(quality(trim_low_quality_starts=True))
     assert got == ["--cut_front", "--cut_front_mean_quality", "10"] + EXPLICIT
-    got = flags(change(trim_low_quality_starts=True, end_quality=17))
+    got = flags(quality(trim_low_quality_starts=True, end_quality=17))
     assert got[:6] == ["--cut_front", "--cut_front_mean_quality", "17",
                        "--cut_tail", "--cut_tail_mean_quality", "17"]
     # Starts without ends still gets its own quality number, never scepter's Q20.
-    got = flags(change(trim_low_quality_starts=True, trim_low_quality_ends=False, end_quality=12))
-    assert got[:3] == ["--cut_front", "--cut_front_mean_quality", "12"]
-    assert "--cut_tail" not in got
+    got = flags(change(trim_low_quality_starts=True, end_quality=12))
+    assert got == ["--cut_front", "--cut_front_mean_quality", "12"] + STANDARD
 
 
 def test_polyx_and_fixed_cut():
@@ -147,7 +167,7 @@ def test_polyx_and_fixed_cut():
     assert got[:4] == ["-f", "5", "-t", "3"]
     assert "-F" not in got and "-T" not in got          # read 2 follows read 1
     # The numbers alone do nothing while the box is unticked.
-    assert flags(change(trim_front=5, trim_tail=3)) == EXPLICIT
+    assert flags(change(trim_front=5, trim_tail=3)) == STANDARD
 
 
 def test_own_adapters():
@@ -157,7 +177,7 @@ def test_own_adapters():
     got = flags(change(own_adapters=True, adapter_r1="AGATCGGAAGAGCACACGTC"))
     assert got[:2] == ["-a", "AGATCGGAAGAGCACACGTC"] and "--adapter_sequence_r2" not in got
     # Typed sequences without the tick are not used.
-    assert flags(change(adapter_r1="AGATCGGAAGAGCACACGTC")) == EXPLICIT
+    assert flags(change(adapter_r1="AGATCGGAAGAGCACACGTC")) == STANDARD
 
 
 def all_tick_combinations():
@@ -205,10 +225,10 @@ def test_standard_settings_are_valid():
     ("max_low_percent", 0, 100), ("min_length", 0, 10000)])
 def test_trim_number_ranges(field, low, high):
     assert sm.TRIM_RANGES[field] == (low, high) == sm.number_range(field)
-    assert sm.validate_trim(change(**{field: low})) == []
-    assert sm.validate_trim(change(**{field: high})) == []
+    assert sm.validate_trim(quality(**{field: low})) == []
+    assert sm.validate_trim(quality(**{field: high})) == []
     for bad in (low - 1, high + 1, 2.5, "7", None, True):
-        problems = sm.validate_trim(change(**{field: bad}))
+        problems = sm.validate_trim(quality(**{field: bad}))
         assert [name for name, _ in problems] == [field], (field, bad)
         message = problems[0][1]
         assert "from %d to %d" % (low, high) in message and message.endswith(".")
@@ -225,12 +245,10 @@ def test_fixed_cut_range(field):
 
 
 def test_numbers_behind_unticked_boxes_are_not_checked():
-    assert sm.validate_trim(change(trim_low_quality_ends=False, end_quality=99)) == []
-    assert sm.validate_trim(change(trim_low_quality_ends=False, trim_low_quality_starts=True,
-                                   end_quality=99)) != []
-    assert sm.validate_trim(change(remove_poor_reads=False, min_mean_quality=99, base_quality=99,
-                                   max_low_percent=999)) == []
-    assert sm.validate_trim(change(remove_short_reads=False, min_length=-5)) == []
+    assert sm.validate_trim(change(end_quality=99)) == []
+    assert sm.validate_trim(change(trim_low_quality_starts=True, end_quality=99)) != []
+    assert sm.validate_trim(change(min_mean_quality=99, base_quality=99, max_low_percent=999)) == []
+    assert sm.validate_trim(change(min_length=-5)) == []
 
 
 def test_own_adapters_need_read_1():
@@ -301,9 +319,9 @@ def test_threads_from_one_to_the_logical_processors():
 
 
 def test_every_problem_is_a_field_and_a_sentence():
-    trim = TrimSettings(end_quality=0, min_mean_quality=61, base_quality=-1, max_low_percent=101,
-                        min_length=10001, fixed_trim=True, trim_front=-1, trim_tail=101,
-                        own_adapters=True, adapter_r1="x", adapter_r2="y")
+    trim = quality(end_quality=0, min_mean_quality=61, base_quality=-1, max_low_percent=101,
+                   min_length=10001, fixed_trim=True, trim_front=-1, trim_tail=101,
+                   own_adapters=True, adapter_r1="x", adapter_r2="y")
     problems = sm.validate_trim(trim)
     assert [name for name, _ in problems] == [
         "end_quality", "min_mean_quality", "base_quality", "max_low_percent", "min_length",
@@ -470,9 +488,12 @@ def test_environment_accepts_os_environ(monkeypatch):
 def test_describe():
     eight = AssemblySettings(threads=8)
     assert sm.describe(TrimSettings(), eight, True) == "standard trimming, standard assembly, 8 threads"
-    assert sm.describe(change(end_quality=20), AssemblySettings(threads=8, mode="careful"), True) \
+    assert sm.describe(quality(end_quality=20), AssemblySettings(threads=8, mode="careful"), True) \
         == "trimming changed, mode Careful, 8 threads"
-    assert sm.describe(change(end_quality=20), eight, False) == "no trimming, standard assembly, 8 threads"
+    assert sm.describe(change(trim_low_quality_ends=True), eight, True).startswith("trimming changed, ")
+    # The standard of 1.9.1b1 and earlier, which a run begun with it is continued with.
+    assert sm.describe(quality(), eight, True) == "standard and quality trimming, standard assembly, 8 threads"
+    assert sm.describe(quality(end_quality=20), eight, False) == "no trimming, standard assembly, 8 threads"
     assert sm.describe(TrimSettings(), AssemblySettings(threads=1), True).endswith(", 1 thread")
     # Keeping or deleting the trimmed reads, and unused numbers, do not change the trimming.
     assert sm.describe(change(keep_trimmed_reads=False, trim_front=9), eight, True).startswith(
@@ -487,17 +508,14 @@ def test_differences_one_phrase_per_changed_setting():
     assert sm.differences(TrimSettings(), AssemblySettings()) == []
     one_each = [
         (change(remove_adapters=False), "adapters not removed"),
-        (change(trim_low_quality_ends=False), "low-quality ends not trimmed"),
-        (change(remove_poor_reads=False), "poor-quality reads kept"),
-        (change(remove_short_reads=False), "very short reads kept"),
+        (change(trim_low_quality_ends=True), "low-quality ends trimmed"),
+        (change(remove_poor_reads=True), "poor-quality reads removed"),
+        (change(remove_short_reads=True), "very short reads removed"),
         (change(trim_polyg=False), "poly-G tails not trimmed"),
         (change(keep_trimmed_reads=False), "trimmed reads not kept"),
-        (change(end_quality=20), "ends trimmed below quality 20"),
-        (change(min_mean_quality=20), "reads with an average quality below 20 removed"),
-        (change(base_quality=20), "reads with more than 40 % of bases below quality 20 removed"),
-        (change(max_low_percent=30), "reads with more than 30 % of bases below quality 15 removed"),
-        (change(min_length=30), "reads shorter than 30 bases removed"),
-        (change(trim_low_quality_starts=True), "low-quality starts trimmed too"),
+        (change(trim_low_quality_ends=True, end_quality=20), "ends trimmed below quality 20"),
+        (change(remove_short_reads=True, min_length=30), "reads shorter than 30 bases removed"),
+        (change(trim_low_quality_starts=True), "low-quality starts trimmed below quality 10"),
         (change(trim_polyx=True), "repeated-base tails trimmed"),
         (change(fixed_trim=True, trim_front=5, trim_tail=3),
          "5 bases cut from the start and 3 from the end of every read"),
@@ -505,6 +523,18 @@ def test_differences_one_phrase_per_changed_setting():
     ]
     for trim, phrase in one_each:
         assert sm.differences(trim, AssemblySettings()) == [phrase]
+    # The number behind a quality option comes on top of the tick.
+    poor = "poor-quality reads removed"
+    for numbers, phrases in [
+            (dict(min_mean_quality=20), ["reads with an average quality below 20 removed"]),
+            (dict(base_quality=20), ["reads with more than 40 % of bases below quality 20 removed"]),
+            (dict(max_low_percent=30), ["reads with more than 30 % of bases below quality 15 removed"]),
+            (dict(min_mean_quality=20, max_low_percent=30),
+             ["reads with an average quality below 20 removed",
+              "reads with more than 30 % of bases below quality 15 removed"])]:
+        assert sm.differences(change(remove_poor_reads=True, **numbers), AssemblySettings()) == [poor] + phrases
+    assert sm.differences(quality(trim_low_quality_starts=True), AssemblySettings()) == [
+        "low-quality ends trimmed", "low-quality starts trimmed too", poor, "very short reads removed"]
     asm_each = [
         (dict(know_genome_size=True, genome_size_mb=2.8), "genome size about 2.8 Mb"),
         (dict(drop_short_contigs=True), "contigs shorter than 500 bases left out"),
@@ -518,17 +548,15 @@ def test_differences_one_phrase_per_changed_setting():
 
 
 def test_differences_ignore_what_is_not_in_use():
-    unused = change(trim_low_quality_ends=False, end_quality=30, remove_poor_reads=False,
-                    min_mean_quality=30, remove_short_reads=False, min_length=10,
+    unused = change(end_quality=30, min_mean_quality=30, base_quality=30, max_low_percent=1, min_length=10,
                     trim_front=9, adapter_r1="ACGTACGTACGT")
-    assert sm.differences(unused, AssemblySettings(min_contig=999, genome_size_mb=3.0)) == [
-        "low-quality ends not trimmed", "poor-quality reads kept", "very short reads kept"]
+    assert sm.differences(unused, AssemblySettings(min_contig=999, genome_size_mb=3.0)) == []
     assert sm.differences(change(fixed_trim=True), AssemblySettings()) == []     # 0 and 0 cut nothing
 
 
 def test_differences_for_an_untrimmed_sample_and_threads():
     careful = AssemblySettings(mode="careful")
-    assert sm.differences(change(end_quality=20), careful, trimmed=False) == ["not trimmed", "mode Careful"]
+    assert sm.differences(quality(end_quality=20), careful, trimmed=False) == ["not trimmed", "mode Careful"]
     fewer = AssemblySettings(threads=default_threads() + 1)
     assert sm.differences(TrimSettings(), fewer) == []
     assert sm.differences(TrimSettings(), fewer, include_threads=True) == [
@@ -540,7 +568,10 @@ def test_fingerprint_is_stable_and_short():
     assert first == sm.settings_fingerprint(TrimSettings(), AssemblySettings(), True)
     assert first.startswith("s1-") and len(first) == 19
     # A fixed value: the fingerprint must not change from one release or Python to the next.
-    assert first == "s1-66c2249353ac7c9c"     # polishing off by default since 0.2.0
+    assert first == "s1-0fe15d576c2b670b"     # no quality trimming since 1.9.2
+    # The standard of 0.2.0 to 1.9.1b1 keeps the fingerprint that the results made with it carry:
+    # whoever ticks it again is told that those results have the same settings.
+    assert sm.settings_fingerprint(quality(), AssemblySettings(), True) == "s1-66c2249353ac7c9c"
 
 
 def test_fingerprint_ignores_what_cannot_change_a_result():
@@ -556,9 +587,9 @@ def test_fingerprint_ignores_what_cannot_change_a_result():
     ]
     for trim, asm in same:
         assert sm.settings_fingerprint(trim, asm, True) == base
-    off = change(trim_low_quality_ends=False)
-    assert sm.settings_fingerprint(off, AssemblySettings(), True) == sm.settings_fingerprint(
-        dataclasses.replace(off, end_quality=33), AssemblySettings(), True)
+    for behind_an_unticked_box in (dict(end_quality=33), dict(min_mean_quality=33), dict(base_quality=33),
+                                   dict(max_low_percent=33), dict(min_length=33)):
+        assert sm.settings_fingerprint(change(**behind_an_unticked_box), AssemblySettings(), True) == base
     lower = change(own_adapters=True, adapter_r1="acgtacgtacgt")
     upper = change(own_adapters=True, adapter_r1="ACGTACGTACGT")
     assert sm.settings_fingerprint(lower, AssemblySettings(), True) == sm.settings_fingerprint(
@@ -567,10 +598,10 @@ def test_fingerprint_ignores_what_cannot_change_a_result():
 
 def test_fingerprint_changes_with_every_setting_that_matters():
     seen = {sm.settings_fingerprint(TrimSettings(), AssemblySettings(), True)}
-    trims = [change(remove_adapters=False), change(trim_low_quality_ends=False),
-             change(remove_poor_reads=False), change(remove_short_reads=False),
-             change(trim_polyg=False), change(end_quality=11), change(min_mean_quality=16),
-             change(base_quality=16), change(max_low_percent=41), change(min_length=51),
+    trims = [change(remove_adapters=False), change(trim_low_quality_ends=True),
+             change(remove_poor_reads=True), change(remove_short_reads=True), quality(),
+             change(trim_polyg=False), quality(end_quality=11), quality(min_mean_quality=16),
+             quality(base_quality=16), quality(max_low_percent=41), quality(min_length=51),
              change(trim_low_quality_starts=True), change(trim_polyx=True),
              change(fixed_trim=True, trim_front=1), change(fixed_trim=True, trim_tail=1),
              change(own_adapters=True, adapter_r1="ACGTACGTACGT"),
@@ -590,14 +621,14 @@ def test_fingerprint_changes_with_every_setting_that_matters():
 
 def test_fingerprint_of_an_untrimmed_sample_ignores_the_trimming_page():
     plain = sm.settings_fingerprint(TrimSettings(), AssemblySettings(), False)
-    assert plain == sm.settings_fingerprint(change(end_quality=30, trim_polyx=True), AssemblySettings(), False)
+    assert plain == sm.settings_fingerprint(quality(end_quality=30, trim_polyx=True), AssemblySettings(), False)
     assert plain != sm.settings_fingerprint(TrimSettings(), AssemblySettings(), True)
 
 
 def test_the_words_never_raise_on_settings_read_back_damaged():
-    trim = TrimSettings(end_quality="x", min_mean_quality=None, base_quality=[], max_low_percent="40",
-                        min_length=None, fixed_trim=True, trim_front="a", trim_tail=None,
-                        own_adapters=True, adapter_r1=None, adapter_r2=7)
+    trim = quality(end_quality="x", min_mean_quality=None, base_quality=[], max_low_percent="40",
+                   min_length=None, fixed_trim=True, trim_front="a", trim_tail=None,
+                   own_adapters=True, adapter_r1=None, adapter_r2=7)
     asm = AssemblySettings(know_genome_size=True, genome_size_mb="big", drop_short_contigs=True,
                            min_contig=None, mode=None, threads="many")
     assert isinstance(sm.describe(trim, asm, True), str)
@@ -666,10 +697,10 @@ ALLOWED_DIFFERENCES = {"preset", "in1", "in2", "out1", "out2", "json", "html",
 
 
 @pytest.mark.engines
-def test_standard_ticks_resolve_to_the_assembly_preset(reads, tmp_path):
+def test_the_quality_options_resolve_to_the_assembly_preset(reads, tmp_path):
     scepter = _scepter()
     ours = tmp_path / "ours"
-    code, err, files = _run_settings(scepter, TrimSettings(), reads, ours, threads=2)
+    code, err, files = _run_settings(scepter, quality(), reads, ours, threads=2)
     assert code == 0, err
     preset = tmp_path / "preset"
     preset.mkdir()
@@ -695,21 +726,34 @@ def test_standard_ticks_resolve_to_the_assembly_preset(reads, tmp_path):
     assert _records(ours / files.read2) == _records(preset / "p_2.fastq.gz")
 
 
+@pytest.mark.engines
+def test_the_standard_only_removes_adapters_and_polyg(reads, tmp_path):
+    """What scepter itself reports of the standard: no quality rule, no length rule, no pair thrown away."""
+    code, err, files = _run_settings(_scepter(), TrimSettings(), reads, tmp_path / "s", threads=2)
+    assert code == 0, err
+    config, report = _config(tmp_path / "s" / files.json_report)
+    assert (config["adapter_enabled"], config["polyg_disabled"], config["polyg_forced"]) == (True, False, False)
+    assert not (config["cut_tail"] or config["cut_front"] or config["quality_filtering_enabled"]
+                or config["length_filtering_enabled"] or config["polyx_enabled"])
+    before, after = report["summary"]["before_filtering"], report["summary"]["after_filtering"]
+    assert after["total_reads"] == before["total_reads"] > 0
+
+
 def _expect(**expected):
     return expected
 
 
 SWITCHES = [
     # More options: the five numbers
-    ("end_quality", change(end_quality=20), _expect(cut_tail=True, cut_tail_mean_quality=20)),
-    ("min_mean_quality", change(min_mean_quality=25), _expect(average_qual=25)),
-    ("base_quality", change(base_quality=20), _expect(qualified_quality_phred=20)),
-    ("max_low_percent", change(max_low_percent=20), _expect(unqualified_percent_limit=20)),
-    ("min_length", change(min_length=80), _expect(length_required=80)),
+    ("end_quality", quality(end_quality=20), _expect(cut_tail=True, cut_tail_mean_quality=20)),
+    ("min_mean_quality", quality(min_mean_quality=25), _expect(average_qual=25)),
+    ("base_quality", quality(base_quality=20), _expect(qualified_quality_phred=20)),
+    ("max_low_percent", quality(max_low_percent=20), _expect(unqualified_percent_limit=20)),
+    ("min_length", quality(min_length=80), _expect(length_required=80)),
     # More options: the switches
-    ("starts", change(trim_low_quality_starts=True),
+    ("starts", quality(trim_low_quality_starts=True),
      _expect(cut_front=True, cut_front_mean_quality=10, cut_tail=True, cut_tail_mean_quality=10)),
-    ("starts_other_quality", change(trim_low_quality_starts=True, end_quality=18),
+    ("starts_other_quality", quality(trim_low_quality_starts=True, end_quality=18),
      _expect(cut_front=True, cut_front_mean_quality=18, cut_tail_mean_quality=18)),
     ("polyx", change(trim_polyx=True), _expect(polyx_enabled=True)),
     ("fixed_cut", change(fixed_trim=True, trim_front=5, trim_tail=3), _expect(trim_front1=5, trim_tail1=3)),
@@ -719,13 +763,19 @@ SWITCHES = [
                                  adapter_r2="AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT"),
      _expect(adapter_sequence="AGATCGGAAGAGCACACGTCTGAACTCCAGTCA",
              adapter_sequence_r2="AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT")),
-    # The ticks on the page, unticked one at a time
+    # The ticks on the page, changed one at a time
     ("no_adapters", change(remove_adapters=False), _expect(adapter_enabled=False)),
     ("no_adapters_with_own", change(remove_adapters=False, own_adapters=True, adapter_r1="AGATCGGAAGAGCACACG"),
      _expect(adapter_enabled=False, adapter_sequence="auto")),
-    ("no_end_trim", change(trim_low_quality_ends=False), _expect(cut_tail=False)),
-    ("keep_poor_reads", change(remove_poor_reads=False), _expect(quality_filtering_enabled=False)),
-    ("keep_short_reads", change(remove_short_reads=False), _expect(length_filtering_enabled=False)),
+    ("end_trim", change(trim_low_quality_ends=True),
+     _expect(cut_tail=True, cut_tail_mean_quality=10, quality_filtering_enabled=False, length_filtering_enabled=False)),
+    ("no_poor_reads", change(remove_poor_reads=True),
+     _expect(quality_filtering_enabled=True, average_qual=15, cut_tail=False, length_filtering_enabled=False)),
+    ("no_short_reads", change(remove_short_reads=True),
+     _expect(length_filtering_enabled=True, length_required=50, cut_tail=False, quality_filtering_enabled=False)),
+    ("no_end_trim", quality(trim_low_quality_ends=False), _expect(cut_tail=False)),
+    ("keep_poor_reads", quality(remove_poor_reads=False), _expect(quality_filtering_enabled=False)),
+    ("keep_short_reads", quality(remove_short_reads=False), _expect(length_filtering_enabled=False)),
     ("no_polyg", change(trim_polyg=False), _expect(polyg_disabled=True, polyg_forced=False)),
     ("everything_at_once", TrimSettings(
         remove_adapters=True, trim_low_quality_ends=True, remove_poor_reads=True, remove_short_reads=True,
@@ -910,7 +960,7 @@ def test_own_adapters_ticked_with_empty_boxes_is_one_story_everywhere():
     """The tick alone sends nothing to scepter; the words and the fingerprint must agree."""
     ticked = change(own_adapters=True)
     eight = AssemblySettings(threads=8)
-    assert flags(ticked) == EXPLICIT
+    assert flags(ticked) == STANDARD
     assert sm.settings_fingerprint(ticked, eight, True) == sm.settings_fingerprint(TrimSettings(), eight, True)
     assert sm.describe(ticked, eight, True).startswith("standard trimming")
     assert sm.differences(ticked, eight) == []
@@ -931,7 +981,7 @@ def test_words_and_fingerprint_agree_for_every_combination_of_ticks():
     for trim in all_tick_combinations():
         mark = sm.settings_fingerprint(trim, eight, True)
         phrases = [p for p in sm.differences(trim, eight) if p != "trimmed reads not kept"]
-        is_standard = sm.describe(trim, eight, True).startswith("standard trimming")
+        is_standard = sm.describe(trim, eight, True).startswith("standard trimming, ")
         assert (mark == standard) == is_standard == (phrases == []), trim
         command = tuple(sm.scepter_command("scepter", trim, **IO))
         # Same fingerprint, same command; a different command, a different fingerprint.
@@ -986,10 +1036,10 @@ def test_environment_from_nothing_and_from_windows_style_names():
 
 
 RANGE_ENDS = [
-    change(end_quality=1), change(end_quality=36),
+    quality(end_quality=1), quality(end_quality=36),
     change(trim_low_quality_starts=True, end_quality=1), change(trim_low_quality_starts=True, end_quality=36),
-    change(min_mean_quality=0), change(min_mean_quality=60), change(base_quality=0), change(base_quality=60),
-    change(max_low_percent=0), change(max_low_percent=100), change(min_length=0), change(min_length=10000),
+    quality(min_mean_quality=0), quality(min_mean_quality=60), quality(base_quality=0), quality(base_quality=60),
+    quality(max_low_percent=0), quality(max_low_percent=100), quality(min_length=0), quality(min_length=10000),
     change(fixed_trim=True, trim_front=0, trim_tail=0), change(fixed_trim=True, trim_front=100, trim_tail=100),
     change(own_adapters=True, adapter_r1="ACGTACGTAC"),
     change(own_adapters=True, adapter_r1="ACGT" * 50, adapter_r2="tgca" * 50),

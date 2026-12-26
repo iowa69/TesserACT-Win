@@ -606,6 +606,25 @@ def _engine_difference(record: SampleRecord) -> str:
     return "%s (%s)" % (which, named)
 
 
+#: The words in a status file for a result made with nothing changed (sample_run.settings_text).
+STANDARD_SETTINGS = "standard settings"
+
+
+def _settings_then(record: SampleRecord) -> str:
+    """How a result with other settings than today's was made, in words.
+
+    Its words name what differed from the standard of the version that made it, and that standard
+    can be another one than today's (1.9.2 switched quality trimming off). Words of another version
+    therefore say so: "standard settings" beside "made with different settings" would be a riddle.
+    """
+    words = record.settings_text or "other settings"
+    if words == STANDARD_SETTINGS:
+        return "the standard settings of that time"
+    if record.settings_text and record.program_version and record.program_version != versions.APP_VERSION:
+        return "%s; for the rest the standard settings of that time" % words
+    return words
+
+
 FingerprintFor = Union[Callable[[Sample], str], Mapping[str, str], str]
 
 
@@ -637,7 +656,7 @@ def existing_results(results_dir: str, samples: Iterable[Sample],
         same_settings = same_fingerprint and not engines
         pieces = []
         if not same_fingerprint:
-            pieces.append(record.settings_text or "other settings")
+            pieces.append(_settings_then(record))
         if engines:
             pieces.append(engines)
         found[sample.name] = ExistingResult(

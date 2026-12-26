@@ -61,6 +61,8 @@ def load(name: str):
 
 equivalence = load("equivalence")
 selftest = load("selftest")
+smoke = load("smoke")
+prove = load(os.path.join("win", "scepter", "prove"))
 update = load("update")
 
 
@@ -144,18 +146,37 @@ def test_make_corpus_refuses_an_unknown_set(tmp_path):
 
 
 def test_the_tool_passes_what_the_program_passes():
-    """equivalence.py keeps its own copy of the standard settings; it must not drift."""
+    """The tools keep their own copies of the flags of the program; they must not drift.
+
+    The standard, and the standard with the quality options ticked: both are proven to be the same
+    on both systems, whichever of them is the default.
+    """
     names = ("r1.fq.gz", "r2.fq.gz", "o1.fq.gz", "o2.fq.gz", "j.json", "h.html")
-    program = settings_map.scepter_command("scepter", model.TrimSettings(), read1=names[0], read2=names[1],
-                                           out1=names[2], out2=names[3], json_report=names[4],
-                                           html_report=names[5], title="S", threads=1)
-    ours = ["scepter", "-i", names[0], "-I", names[1], "-o", names[2], "-O", names[3], "-j", names[4],
-            "-h", names[5], "-R", "S", "-w", "1", *equivalence.TRIM_FLAGS]
-    assert ours == program
+    quality = model.TrimSettings(trim_low_quality_ends=True, remove_poor_reads=True, remove_short_reads=True)
+    assert model.TrimSettings() != quality
+    assert [flags for *_names, flags in equivalence.TRIMMINGS] == [equivalence.TRIM_FLAGS,
+                                                                  equivalence.QUALITY_TRIM_FLAGS]
+    said = ["--no-color", "--no-summary", "--verbose"]              # smoke.py names these by themselves
+    for settings, flags, in_smoke, in_prove in (
+            (model.TrimSettings(), equivalence.TRIM_FLAGS, smoke.TRIM_FLAGS, prove.STANDARD_FLAGS),
+            (quality, equivalence.QUALITY_TRIM_FLAGS, smoke.QUALITY_TRIM_FLAGS, prove.QUALITY_FLAGS)):
+        program = settings_map.scepter_command("scepter", settings, read1=names[0], read2=names[1],
+                                               out1=names[2], out2=names[3], json_report=names[4],
+                                               html_report=names[5], title="S", threads=1)
+        ours = ["scepter", "-i", names[0], "-I", names[1], "-o", names[2], "-O", names[3], "-j", names[4],
+                "-h", names[5], "-R", "S", "-w", "1", *flags]
+        assert ours == program
+        assert flags == in_prove == said + in_smoke
+    assert smoke.PROFILE == equivalence.PROFILE
     assert equivalence.PROFILE == dict(settings_map.PROFILE_ENVIRONMENT)
     assembly = settings_map.tesseract_command("asm", model.AssemblySettings(threads=THREADS), read1="a", read2="b",
                                               out_dir_name="assembly")
     assert assembly == ["asm", "-1", "a", "-2", "b", "-o", "assembly", "-t", str(THREADS), "--no-polish"]
+    # What the program does by default is assembled first; the rest switches on what the default does
+    # not reach.
+    assert equivalence.ASSEMBLIES[:2] == (("trimmed", "trimmed", False, False), ("raw", "raw", False, False))
+    assert ("quality", "quality", False, False) in equivalence.ASSEMBLIES
+    assert ("polished", "raw", True, False) in equivalence.ASSEMBLIES
     assert equivalence.RETRY_KMERS == postflight.RETRY_KMERS == settings_map.THIN_DATA_KMERS
     assert equivalence.FIRST_ATTEMPT_DIR == postflight.FIRST_ATTEMPT_DIR
     assert equivalence.GC_PROFILE == dict(postflight.GC_PROFILE_ENV)
@@ -256,7 +277,7 @@ def test_two_runs_of_the_same_engines_are_identical(two_records):
     compared = int(out.split()[1])
     record = json.loads(a.read_text(encoding="utf-8"))
     files = sum(len(run["files"]) for entry in record["sets"].values() for run in entry["assembly"].values())
-    assert compared == files + 3 * 3, "every assembly file, two trimmed files and one report per set"
+    assert compared == files + 3 * 2 * 3, "every assembly file; two trimmed files and one report per trimming"
     assert json.loads(b.read_text(encoding="utf-8"))["threads"] == 2 and record["threads"] == THREADS
 
 
@@ -267,9 +288,12 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
     assert versions.SCEPTER_VERSION in record["versions"]["scepter"]
     for name, entry in record["sets"].items():
         assert entry["problems"] == [] and set(entry["assembly"]) == {
-            "trimmed", "raw", "polished", "gc_robust"} == {name for name, *_how in equivalence.ASSEMBLIES}
-        assert entry["trim"]["exit"] == 0 and entry["trim"]["report"]["missing"] == []
-        assert len(entry["trim"]["reads"]["R1"]) == 64 and entry["trim"]["html_written"] is True
+            "trimmed", "raw", "quality", "polished", "gc_robust"} == {
+                name for name, *_how in equivalence.ASSEMBLIES}
+        for trimming in ("trim", "quality_trim"):
+            assert entry[trimming]["exit"] == 0 and entry[trimming]["report"]["missing"] == []
+            assert len(entry[trimming]["reads"]["R1"]) == 64 and entry[trimming]["html_written"] is True
+        assert entry["trim"]["after_reads"] >= entry["quality_trim"]["after_reads"]
         for run in entry["assembly"].values():
             assert run["exit"] == 0
             assert {"contigs.fasta", "assembly_graph.gfa", "replicons.tsv", "ends.tsv", "p2_edits.tsv",
@@ -288,13 +312,16 @@ def test_the_record_holds_what_the_audits_ask_for(two_records):
     # NovaSeq read names switch poly-G trimming on; the trimmer had work to do
     nova = record["sets"]["novaseq"]["trim"]
     assert nova["polyg_trimmed_reads"] > 0 and nova["adapter_trimmed_reads"] > 0
-    assert 0 < nova["after_reads"] < nova["before_reads"]
+    assert 0 < nova["after_reads"] <= nova["before_reads"]
+    # the quality options threw reads away that the standard keeps
+    assert 0 < record["sets"]["novaseq"]["quality_trim"]["after_reads"] < nova["after_reads"]
     assert record["sets"]["low_depth"]["trim"]["polyg_trimmed_reads"] == 0
     # trimmed and raw reads are different inputs for the assembler
     assert record["sets"]["novaseq"]["trim"]["reads"]["R1"] != record["sets"]["novaseq"]["input"]["R1"]
 
 
-@pytest.mark.parametrize("what", ["assembly file", "trimmed reads", "trimming report", "line ends", "missing file",
+@pytest.mark.parametrize("what", ["assembly file", "trimmed reads", "quality trimming", "trimming report",
+                                  "line ends", "missing file",
                                   "missing set", "failed run", "retry", "other reads"])
 def test_compare_catches_a_difference(two_records, tmp_path, what):
     a, b = two_records
@@ -306,6 +333,9 @@ def test_compare_catches_a_difference(two_records, tmp_path, what):
     elif what == "trimmed reads":
         low["trim"]["reads"]["R2"] = "1" * 64
         expect = ["low_depth: trimmed R2 reads (decompressed) differs"]
+    elif what == "quality trimming":
+        low["quality_trim"]["reads"]["R1"] = "1" * 64
+        expect = ["low_depth, quality: trimmed R1 reads (decompressed) differs"]
     elif what == "trimming report":
         low["trim"]["report"]["sha256"] = "2" * 64
         low["trim"]["report"]["sections"]["filtering_result"] = "3" * 64
@@ -354,6 +384,9 @@ def _record(**changes) -> dict:
               "sets": {"s": {"input": {"R1": "a" * 64, "R2": "b" * 64}, "problems": [],
                              "trim": {"exit": 0, "reads": {"R1": "c" * 64, "R2": "d" * 64}, "html_written": True,
                                       "report": {"sha256": "e" * 64, "sections": {}, "missing": []}},
+                             "quality_trim": {"exit": 0, "reads": {"R1": "1" * 64, "R2": "2" * 64},
+                                              "html_written": True,
+                                              "report": {"sha256": "3" * 64, "sections": {}, "missing": []}},
                              "assembly": {"raw": {"exit": 0, "retried": False, "written": ["contigs.fasta"],
                                                   "first_headers": [">c1"],
                                                   "files": {"contigs.fasta": {"sha256": "f" * 64, "bytes": 9,
@@ -366,7 +399,7 @@ def test_compare_does_not_call_identical_what_it_did_not_compare(tmp_path):
     good = tmp_path / "good.json"
     good.write_text(json.dumps(_record()), encoding="utf-8")
     status, out = tool("equivalence.py", "compare", good, good)
-    assert status == 0 and out.startswith("identical: 4 files compared in 1 read sets"), out
+    assert status == 0 and out.startswith("identical: 7 files compared in 1 read sets"), out
 
     # records with sets but without a single checksum: nothing was proven
     empty = tmp_path / "empty.json"
@@ -438,7 +471,8 @@ def test_run_never_leaves_the_record_of_another_run(tmp_path, monkeypatch):
                              "--work", str(tmp_path / "work"), "--threads", "1"]) == 1
     record = json.loads(out.read_text(encoding="utf-8"))
     assert record["ok"] is False and record["sets"]["tiny"]["trim"]["exit"] == 3
-    assert record["sets"]["tiny"]["problems"] == ["trimming ended with status 3",
+    assert record["sets"]["tiny"]["problems"] == ["the trimming 'trimmed' ended with status 3",
+                                                  "the trimming 'quality' ended with status 3",
                                                   "the assembly 'raw' ended with status 3",
                                                   "the assembly 'polished' ended with status 3",
                                                   "the assembly 'gc_robust' ended with status 3"]

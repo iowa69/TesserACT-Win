@@ -6,8 +6,8 @@ One place decides which flag a tick becomes, so the window, the runner, the summ
 the tests cannot drift apart. Nothing here starts a process or touches a file.
 
 The trimming flags follow ``docs/superpowers/audits/scepter-port.md`` sections B1 to B3:
-``scepter_command(exe, TrimSettings(), ...)`` is the audit's "fully explicit form" of
-``--preset assembly``. The assembly arguments follow the bash ``tesseract`` 1.9.1b1 script,
+with the three quality options ticked, ``scepter_command`` gives the audit's "fully explicit
+form" of ``--preset assembly``. The assembly arguments follow the bash ``tesseract`` 1.9.1b1 script,
 which starts the engine as ``tesseract-asm -1 R1 -2 R2 -o OUT -t N [-k 21,33,55] <the rest>``.
 
 The builders do not check values. Call :func:`validate_trim` and :func:`validate_assembly`
@@ -513,34 +513,33 @@ def _count(number: int, noun: str) -> str:
 
 
 def _trim_differences(trim: TrimSettings) -> List[str]:
-    now, standard = _effective_trim(trim), _effective_trim(TrimSettings())
+    # The standard has the quality options off, so the tick itself is the first difference; a
+    # number behind it is named only when it is not the one the page starts with.
+    now, numbers = _effective_trim(trim), TrimSettings()
     out: List[str] = []
     if not now["adapters"]:
         out.append("adapters not removed")
     elif now["adapter_r1"] or now["adapter_r2"]:
         # The tick alone, with both boxes empty, sends nothing to the trimmer: no difference.
         out.append("own adapter sequences used")
-    if now["ends"] is None:
-        out.append("low-quality ends not trimmed")
-    elif now["ends"] != standard["ends"]:
-        out.append("ends trimmed below quality %d" % now["ends"])
+    if now["ends"] is not None:
+        out.append("low-quality ends trimmed" if now["ends"] == numbers.end_quality
+                   else "ends trimmed below quality %d" % now["ends"])
     if now["starts"] is not None:
         if now["ends"] is not None:
             out.append("low-quality starts trimmed too")
         else:
             out.append("low-quality starts trimmed below quality %d" % now["starts"])
-    if now["poor"] is None:
-        out.append("poor-quality reads kept")
-    else:
+    if now["poor"] is not None:
         mean, base, percent = now["poor"]
-        if mean != standard["poor"][0]:
+        out.append("poor-quality reads removed")
+        if mean != numbers.min_mean_quality:
             out.append("reads with an average quality below %d removed" % mean)
-        if [base, percent] != standard["poor"][1:]:
+        if (base, percent) != (numbers.base_quality, numbers.max_low_percent):
             out.append("reads with more than %d %% of bases below quality %d removed" % (percent, base))
-    if now["short"] is None:
-        out.append("very short reads kept")
-    elif now["short"] != standard["short"]:
-        out.append("reads shorter than %s removed" % _count(now["short"], "base"))
+    if now["short"] is not None:
+        out.append("very short reads removed" if now["short"] == numbers.min_length
+                   else "reads shorter than %s removed" % _count(now["short"], "base"))
     if not now["polyg"]:
         out.append("poly-G tails not trimmed")
     if now["polyx"]:
@@ -595,13 +594,18 @@ def describe(trim: TrimSettings, assembly: AssemblySettings, any_trimmed: bool) 
 
     "standard trimming, standard assembly, 8 threads", "trimming changed, mode Careful,
     8 threads", "no trimming, standard assembly, 4 threads". Up to two assembly changes
-    are named; more become "assembly changed".
+    are named; more become "assembly changed". The standard with the three quality options
+    ticked as well has a name of its own: it is what a run begun with 1.9.1b1 or earlier is
+    continued with.
     """
     parts: List[str] = []
     if not any_trimmed:
         parts.append("no trimming")
     elif _effective_trim(trim) == _effective_trim(TrimSettings()):
         parts.append("standard trimming")
+    elif _effective_trim(trim) == _effective_trim(TrimSettings(
+            trim_low_quality_ends=True, remove_poor_reads=True, remove_short_reads=True)):
+        parts.append("standard and quality trimming")
     else:
         parts.append("trimming changed")
     changed = _assembly_differences(assembly)

@@ -5,9 +5,9 @@
 Nothing here does any work. Every other module imports its types from this file,
 so a name or a default changed here changes it everywhere.
 
-Standard settings are the dataclass defaults. ``TrimSettings()`` is exactly
-scepter's ``assembly`` preset; ``AssemblySettings()`` is what the Ubuntu
-``tesseract`` command runs with no options, except that the final polishing step is off
+Standard settings are the dataclass defaults. ``TrimSettings()`` removes only what does not
+belong to the genome, adapters and false poly-G tails; ``AssemblySettings()`` is what the
+Ubuntu ``tesseract`` command runs with no options, except that the final polishing step is off
 (the owner's choice for this program; tick it under More options to have it).
 """
 
@@ -141,12 +141,17 @@ class Sample:
 
 @dataclass
 class TrimSettings:
-    """The Trimming page. Defaults are scepter's ``assembly`` preset, flag for flag."""
-    # --- on the page, all ticked by default
+    """The Trimming page. By default adapters and false poly-G tails go and nothing else.
+
+    The three quality options are off since 1.9.2: measured on ten samples, they made one assembly
+    slightly better and two slightly worse. All three ticked, the command is scepter's ``assembly``
+    preset, flag for flag, which was the standard until 1.9.1b1.
+    """
+    # --- on the page
     remove_adapters: bool = True            # unticked: -A
-    trim_low_quality_ends: bool = True      # --cut_tail --cut_tail_mean_quality <end_quality>
-    remove_poor_reads: bool = True          # unticked: -Q
-    remove_short_reads: bool = True         # unticked: -L
+    trim_low_quality_ends: bool = False     # ticked: --cut_tail --cut_tail_mean_quality <end_quality>
+    remove_poor_reads: bool = False         # unticked: -Q
+    remove_short_reads: bool = False        # unticked: -L
     trim_polyg: bool = True                 # ticked: automatic; unticked: -G
     keep_trimmed_reads: bool = True         # unticked: trimmed reads deleted after a good assembly
     # --- More options: the numbers behind the ticks above

@@ -257,7 +257,8 @@ def explain_read_check(line: Any, *, trimmed: bool = False) -> Optional[Explaine
         found = _PERCENT.search(message)
         return Explained("The sequencer could not read %s of the bases (N). The assembly will have "
                          "gaps." % ("%s %%" % found.group(1) if found else "many"),
-                         "Trimming removes the worst reads; a new sequencing run is the real cure.",
+                         "\"Remove poor-quality reads\" on the Trimming page throws away the reads "
+                         "with many N; a new sequencing run is the real cure.",
                          code, about_data=True)
     if name == "disk":
         free, need = _GB_FREE.search(message), _NEED_GB.search(message)
@@ -476,10 +477,11 @@ def explain_trimming_result(problem: str, detail: str = "") -> Explained:
     the trimmer should have written is not there; ``detail`` names it) or ``"report_unreadable"``.
     """
     if problem == "no_reads_left":
-        return Explained("No reads were left after trimming: every read was removed as too short or "
-                         "of too poor quality.",
-                         "Look at the quality of this sequencing run. Loosening the options on the "
-                         "Trimming page keeps more reads, but poor reads give a poor assembly.",
+        return Explained("No reads were left after trimming: every read was too short, of too poor "
+                         "quality or nothing but adapter.",
+                         "Look at the quality of this sequencing run. If quality options are ticked on "
+                         "the Trimming page, unticking them keeps more reads, but poor reads give a poor "
+                         "assembly.",
                          "trim_no_reads", about_data=True)
     if problem == "files_missing":
         return Explained("The trimmer ended without writing all of its files%s, so the trimmed reads "

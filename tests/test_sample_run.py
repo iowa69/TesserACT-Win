@@ -420,13 +420,32 @@ def test_reads_that_fail_the_read_check_fail_the_sample_unless_told_to_go_on(tmp
 def test_reads_that_are_all_removed_by_trimming_fail_with_the_reason(tmp_path):
     poor = make_reads(tmp_path / "reads", "poor", genome=5_000, depth=20, quality="#")
     sample = Sample("poor", [poor], trim=True)
-    run = Run(config_for(tmp_path / "r", [sample]), real_engines())
+    run = Run(config_for(tmp_path / "r", [sample], trim=TrimSettings(remove_poor_reads=True)), real_engines())
     outcome = run(sample)
     assert outcome.status is RunStatus.FAILED and run.trace.code == "trim_no_reads"
     assert outcome.note.startswith("No reads were left after trimming")
     assert outcome.log.endswith(os.path.join("last_failed_attempt", "trimming", "trimming.log"))
     assert run.statuses() == [RunStatus.TRIMMING]
     assert not os.path.exists(results.in_progress_dir(str(tmp_path / "r"), "poor"))
+
+
+@pytest.mark.engines
+def test_reads_of_nothing_but_g_are_removed_by_the_standard_too(tmp_path):
+    """With the length rule off a read trimmed down to nothing still never reaches the assembler."""
+    folder = tmp_path / "reads"
+    folder.mkdir()
+    pair = []
+    for mate in (1, 2):
+        pair.append(str(folder / ("dark_R%d.fastq.gz" % mate)))
+        with gzip.open(pair[-1], "wt", newline="\n") as handle:
+            for n in range(500):
+                handle.write("@A00123:8:H7WNKDSX2:1:1101:%d:1000 %d:N:0:ACGTACGT\n%s\n+\n%s\n"
+                             % (1000 + n, mate, "G" * 150, "F" * 150))
+    sample = Sample("dark", [tuple(pair)], trim=True)
+    run = Run(config_for(tmp_path / "r", [sample]), real_engines())
+    outcome = run(sample)
+    assert outcome.status is RunStatus.FAILED and run.trace.code == "trim_no_reads"
+    assert "nothing but adapter" in outcome.note
 
 
 # ============================================================================ the stand-in engines
@@ -775,6 +794,7 @@ def test_read_files_that_are_gone_fail_the_sample_with_the_reason(tmp_path):
 def test_settings_text_for_the_status_file():
     config = config_for("x", [])
     assert sample_run.settings_text(RunConfig("x", []), True) == "standard settings"
+    assert sample_run.settings_text(RunConfig("x", []), True) == results.STANDARD_SETTINGS
     assert sample_run.settings_text(RunConfig("x", []), False) == "not trimmed"
     assert "genome size about 0.1 Mb" in sample_run.settings_text(config, True)
 

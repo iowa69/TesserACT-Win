@@ -77,7 +77,7 @@ class _Failure(Exception):
 def settings_text(config: RunConfig, trimmed: bool) -> str:
     """How a result was made, for its status file: ``"not trimmed; mode Careful"``."""
     return "; ".join(settings_map.differences(config.trim, config.assembly, trimmed=trimmed)) \
-        or "standard settings"
+        or results.STANDARD_SETTINGS
 
 
 _VERSION_LINES: Dict[Tuple[str, float], str] = {}

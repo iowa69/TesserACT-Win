@@ -2,10 +2,11 @@
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
 """Step 2, Trimming (decision D5), and what the two option pages have in common.
 
-On the page, all ticked: Remove adapters, Trim low-quality ends, Remove poor-quality
-reads, Remove very short reads, Trim poly-G tails, Keep the trimmed reads. Behind
-"More options", closed by default: the five numbers, Trim low-quality starts too, Trim
-repeated-base tails, Cut a fixed number of bases, Use my own adapter sequences.
+On the page, ticked: Remove adapters, Trim poly-G tails, Keep the trimmed reads; not ticked:
+the three quality options Trim low-quality ends, Remove poor-quality reads and Remove very
+short reads. Behind "More options", closed by default: the five numbers of the quality
+options, Trim low-quality starts too, Trim repeated-base tails, Cut a fixed number of bases,
+Use my own adapter sequences.
 
 The page shows and changes ``app.state.trim`` (a ``model.TrimSettings``), nothing else.
 Every option is explained on hover and in the help line on keyboard focus; the words come

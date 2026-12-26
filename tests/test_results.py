@@ -536,6 +536,23 @@ def test_a_result_made_with_another_engine_version_counts_as_other_settings(rdir
     assert found.settings_summary == \
         "standard trimming, standard assembly; another version (TesserACT 1.5.0, scepter 9.0.0)"
 
+    # A result with nothing changed, but of a version whose standard was another one: "made with
+    # different settings (standard settings)" would be a riddle.
+    stored["settings_text"] = results.STANDARD_SETTINGS
+    write(path, json.dumps(stored))
+    found = results.existing_results(rdir, [sample], FINGERPRINT)["KP_001"]
+    assert found.settings_summary.startswith("the standard settings of that time; another version (")
+    # Words of another version name the differences from the standard it had.
+    stored.update(settings_text="not trimmed; mode Careful", program_version="1.9.0",
+                  tesseract_version=versions.TESSERACT_VERSION, scepter_version=versions.SCEPTER_VERSION)
+    write(path, json.dumps(stored))
+    found = results.existing_results(rdir, [sample], FINGERPRINT)["KP_001"]
+    assert found.settings_summary == \
+        "not trimmed; mode Careful; for the rest the standard settings of that time"
+    stored["settings_text"] = ""
+    write(path, json.dumps(stored))
+    assert results.existing_results(rdir, [sample], FINGERPRINT)["KP_001"].settings_summary == "other settings"
+
     # The window's own version alone changes nothing about the result.
     stored.update(tesseract_version=versions.TESSERACT_VERSION, scepter_version=versions.SCEPTER_VERSION,
                   settings_fingerprint=FINGERPRINT, program_version="0.0.1")

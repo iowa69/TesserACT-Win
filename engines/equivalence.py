@@ -18,8 +18,10 @@ Archive over HTTPS and checked against the checksums the archive publishes.
 ticks (one worker thread, so that every figure of the report is reproducible), then
 assembles the trimmed reads and, separately, the raw reads with the settings profile of
 the Ubuntu ``tesseract`` command, including its second attempts for thin data and for GC
-coverage bias. The raw reads are assembled twice more, with the final polishing and with
-the profile for GC bias on from the start (``ASSEMBLIES``). It records
+coverage bias. What the standard leaves off is switched on here on purpose: every set is
+trimmed a second time with the quality options and assembled from those reads too, and the
+raw reads are assembled twice more, with the final polishing and with the profile for GC
+bias on from the start (``TRIMMINGS``, ``ASSEMBLIES``). It records
 a checksum of every output file that does not depend on the run: the decompressed
 trimmed reads, the trimming report without its run-specific fields, and the assembly
 files listed in ``DETERMINISTIC_FILES``. The record is written whole at the end; a record
@@ -67,11 +69,17 @@ FORMAT = 1
 # that these stay equal to it)
 # --------------------------------------------------------------------------------------
 
-#: scepter flags behind the standard ticks of the trimming page.
-TRIM_FLAGS = ["--no-color", "--no-summary", "--verbose",
-              "--cut_tail", "--cut_tail_mean_quality", "10",
-              "--qualified_quality_phred", "15", "--unqualified_percent_limit", "40",
-              "--n_base_limit", "5", "--average_qual", "15", "--length_required", "50"]
+#: scepter flags behind the standard ticks of the trimming page: adapters and poly-G tails only.
+TRIM_FLAGS = ["--no-color", "--no-summary", "--verbose", "-Q", "-L"]
+#: The same with the three quality options ticked as well.
+QUALITY_TRIM_FLAGS = ["--no-color", "--no-summary", "--verbose",
+                      "--cut_tail", "--cut_tail_mean_quality", "10",
+                      "--qualified_quality_phred", "15", "--unqualified_percent_limit", "40",
+                      "--n_base_limit", "5", "--average_qual", "15", "--length_required", "50"]
+#: Both trimmings of every read set: the name of the trimmed reads (and of their entry in the record,
+#: and of their folder), and the flags.
+TRIMMINGS = (("trimmed", "trim", "trimming", TRIM_FLAGS),
+             ("quality", "quality_trim", "quality_trimming", QUALITY_TRIM_FLAGS))
 #: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.1b1, "PROFILE").
 PROFILE = {
     "TESSERACT_P2_LIBGUARD": "1", "TESSERACT_P2_CIRC": "verify", "TESSERACT_P2_SPIKEIN": "1",
@@ -89,9 +97,10 @@ GC_PROFILE = {
 }
 #: The assemblies made of every read set: name, reads, whether the final polishing is on, whether the
 #: GC-robust profile is on from the start. The first two are what the program does by default; the
-#: other two reach the parts of the engine that a tick or a biased library switches on.
+#: others reach what a tick or a biased library switches on or off.
 ASSEMBLIES = (("trimmed", "trimmed", False, False), ("raw", "raw", False, False),
-              ("polished", "raw", True, False), ("gc_robust", "raw", False, True))
+              ("quality", "quality", False, False), ("polished", "raw", True, False),
+              ("gc_robust", "raw", False, True))
 
 #: Assembly files that hold nothing of the run that made them (engine audit, section 6.3):
 #: no time, no path, no thread count. These must be the same bytes on Linux and Windows.
@@ -654,13 +663,14 @@ def assemble(asm: str, sketch: str, read1: str, read2: str, work: str, threads: 
     return record
 
 
-def trim(scepter: str, read1: str, read2: str, folder: str, sample: str) -> dict:
-    """Trim one pair with the standard ticks at one worker thread."""
+def trim(scepter: str, read1: str, read2: str, folder: str, sample: str,
+         flags: Sequence[str] = TRIM_FLAGS) -> dict:
+    """Trim one pair at one worker thread, with the standard ticks unless told otherwise."""
     remove_tree(folder)
     os.makedirs(folder)
     out1, out2 = "%s_trimmed_R1.fastq.gz" % sample, "%s_trimmed_R2.fastq.gz" % sample
     argv = [scepter, "-i", read1, "-I", read2, "-o", out1, "-O", out2, "-j", "trimming_report.json",
-            "-h", "trimming_report.html", "-R", sample, "-w", "1", *TRIM_FLAGS]
+            "-h", "trimming_report.html", "-R", sample, "-w", "1", *flags]
     started = time.monotonic()
     record: dict = {"exit": run_logged(argv, folder, clean_env(), os.path.join(folder, "trimming.log"))}
     record["seconds"] = round(time.monotonic() - started, 1)
@@ -761,22 +771,26 @@ def cmd_run(args) -> int:
             say("  FAILED: " + "; ".join(result["problems"]))
             continue
 
-        trimmed = trim(scepter, read1, read2, os.path.join(folder, "trimming"), name)
-        outputs = trimmed.pop("out")
-        result["trim"] = trimmed
-        if trimmed["exit"] != 0:
-            ok = False
-            result["problems"].append("trimming ended with status %d" % trimmed["exit"])
-            say("  FAILED: trimming ended with status %d\n%s" % (trimmed["exit"], trimmed.get("log_tail", "")))
-        else:
-            say("  trimmed       %d of %d reads kept, %s poly-G tails cut  (%.1f s)"
-                % (trimmed["after_reads"] or 0, trimmed["before_reads"] or 0,
-                   trimmed["polyg_trimmed_reads"], trimmed["seconds"]))
+        pairs = {"raw": (read1, read2)}
+        for what, key, subfolder, flags in TRIMMINGS:
+            trimmed = trim(scepter, read1, read2, os.path.join(folder, subfolder), name, flags)
+            outputs = trimmed.pop("out")
+            result[key] = trimmed
+            if trimmed["exit"] != 0:
+                ok = False
+                result["problems"].append("the trimming '%s' ended with status %d" % (what, trimmed["exit"]))
+                say("  FAILED: the trimming '%s' ended with status %d\n%s"
+                    % (what, trimmed["exit"], trimmed.get("log_tail", "")))
+            else:
+                pairs[what] = outputs
+                say("  %-10s     %d of %d reads kept, %s poly-G tails cut  (%.1f s)"
+                    % (what, trimmed["after_reads"] or 0, trimmed["before_reads"] or 0,
+                       trimmed["polyg_trimmed_reads"], trimmed["seconds"]))
         result["assembly"] = {}
         for what, reads, polish, gc_robust in ASSEMBLIES:
-            if reads == "trimmed" and trimmed["exit"] != 0:
+            if reads not in pairs:                    # that trimming failed, which is already recorded
                 continue
-            pair = outputs if reads == "trimmed" else (read1, read2)
+            pair = pairs[reads]
             done = assemble(asm, sketch, pair[0], pair[1], os.path.join(folder, what), threads,
                             polish=polish, gc_robust=gc_robust)
             result["assembly"][what] = done
@@ -786,7 +800,7 @@ def cmd_run(args) -> int:
                 say("  FAILED: the assembly '%s' ended with status %d\n%s"
                     % (what, done["exit"], done.get("log_tail", "")))
             else:
-                say("  %-9s      %d contigs%s, %d files recorded%s%s  (%.1f s)"
+                say("  %-10s     %d contigs%s, %d files recorded%s%s  (%.1f s)"
                     % (what, done["contigs"], " and %d short pieces" % done["short_pieces"] if done["short_pieces"] else "",
                        len(done["files"]),
                        ", second attempt with k = %s" % RETRY_KMERS if done["retried"] else "",
@@ -841,24 +855,30 @@ def compare_records(a: dict, b: dict, name_a: str = "A", name_b: str = "B") -> T
         for mate in ("R1", "R2"):
             differ("%s: the %s reads that went in (the two runs did not use the same read files)" % (name, mate),
                    sa.get("input", {}).get(mate), sb.get("input", {}).get(mate))
-        ta, tb = sa.get("trim", {}), sb.get("trim", {})
-        differ("%s: exit status of trimming" % name, ta.get("exit"), tb.get("exit"))
-        for mate in ("R1", "R2"):
-            if not differ("%s: trimmed %s reads (decompressed)" % (name, mate),
-                          ta.get("reads", {}).get(mate), tb.get("reads", {}).get(mate)):
-                compared += 1 if ta.get("reads", {}).get(mate) else 0
-        ra, rb = ta.get("report", {}), tb.get("report", {})
-        if ra.get("sha256") != rb.get("sha256"):
-            sections_a, sections_b = ra.get("sections", {}), rb.get("sections", {})
-            where = sorted(k for k in set(sections_a) | set(sections_b) if sections_a.get(k) != sections_b.get(k))
-            problems.append("%s: the trimming report differs in: %s" % (name, ", ".join(where) or "its structure"))
-            for key in ("before_reads", "after_reads", "after_bases", "adapter_trimmed_reads", "polyg_trimmed_reads"):
-                differ("%s: trimming report, %s" % (name, key), ta.get(key), tb.get(key))
-        elif ra.get("sha256"):
-            compared += 1
-        differ("%s: run-specific fields missing from the trimming report" % name, ra.get("missing"), rb.get("missing"))
-        differ("%s: whether the trimming report in HTML was written" % name, ta.get("html_written"),
-               tb.get("html_written"))
+        for what, part, _folder, _flags in TRIMMINGS:
+            label = name if what == "trimmed" else "%s, %s" % (name, what)
+            ta, tb = sa.get(part, {}), sb.get(part, {})
+            differ("%s: exit status of trimming" % label, ta.get("exit"), tb.get("exit"))
+            for mate in ("R1", "R2"):
+                if not differ("%s: trimmed %s reads (decompressed)" % (label, mate),
+                              ta.get("reads", {}).get(mate), tb.get("reads", {}).get(mate)):
+                    compared += 1 if ta.get("reads", {}).get(mate) else 0
+            ra, rb = ta.get("report", {}), tb.get("report", {})
+            if ra.get("sha256") != rb.get("sha256"):
+                sections_a, sections_b = ra.get("sections", {}), rb.get("sections", {})
+                where = sorted(k for k in set(sections_a) | set(sections_b)
+                               if sections_a.get(k) != sections_b.get(k))
+                problems.append("%s: the trimming report differs in: %s"
+                                % (label, ", ".join(where) or "its structure"))
+                for key in ("before_reads", "after_reads", "after_bases", "adapter_trimmed_reads",
+                            "polyg_trimmed_reads"):
+                    differ("%s: trimming report, %s" % (label, key), ta.get(key), tb.get(key))
+            elif ra.get("sha256"):
+                compared += 1
+            differ("%s: run-specific fields missing from the trimming report" % label,
+                   ra.get("missing"), rb.get("missing"))
+            differ("%s: whether the trimming report in HTML was written" % label, ta.get("html_written"),
+                   tb.get("html_written"))
 
         for what in sorted(set(sa.get("assembly", {})) | set(sb.get("assembly", {}))):
             xa, xb = sa.get("assembly", {}).get(what, {}), sb.get("assembly", {}).get(what, {})

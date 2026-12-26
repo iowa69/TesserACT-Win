@@ -10,7 +10,9 @@
 ``run`` executes each engine's built-in self-test, then trims and assembles the bundled
 example reads exactly as the program does (the standard trimming flags; the settings
 profile of the Ubuntu ``tesseract`` command), inside a folder whose name has a space and
-accented letters, and records a checksum of everything the engines wrote.
+accented letters, and records a checksum of everything the engines wrote. The example is
+trimmed a second time with the quality options of the Trimming page, which the standard
+leaves off, so that they are checked as well.
 
 ``compare`` requires the two records to agree: identical trimmed reads, identical
 assembly files, identical answers from the self-tests wherever the platform does not
@@ -40,10 +42,15 @@ PROFILE = {
     "TESSERACT_P2_ENDS": "1", "TESSERACT_P2_TIPS_LOWERCASE": "1", "TESSERACT_P2_SELF_QA": "1",
     "TESSERACT_P2_PROVENANCE": "1", "TESSERACT_DEEP_NORM": "30", "TESSERACT_DEEP_NORM_MATE": "both",
 }
-#: scepter flags behind the standard ticks (equal to ``--preset assembly``).
-TRIM_FLAGS = ["--cut_tail", "--cut_tail_mean_quality", "10", "--qualified_quality_phred", "15",
-              "--unqualified_percent_limit", "40", "--n_base_limit", "5", "--average_qual", "15",
-              "--length_required", "50"]
+#: scepter flags behind the standard ticks: adapters and poly-G tails only.
+TRIM_FLAGS = ["-Q", "-L"]
+#: The same with the three quality options ticked as well (equal to ``--preset assembly``).
+QUALITY_TRIM_FLAGS = ["--cut_tail", "--cut_tail_mean_quality", "10", "--qualified_quality_phred", "15",
+                      "--unqualified_percent_limit", "40", "--n_base_limit", "5", "--average_qual", "15",
+                      "--length_required", "50"]
+#: What is compared of each trimming.
+TRIM_ANSWERS = ("exit", "R1", "R2", "before_reads", "after_reads", "after_bases", "adapter_trimmed_reads",
+                "filtering_result")
 #: Assembly outputs that must be the same on both platforms (when written).
 ASSEMBLY_FILES = ["contigs.fasta", "scaffolds.fasta", "scaffolds.agp", "assembly_graph.gfa",
                   "replicons.tsv", "ends.tsv", "p2_edits.tsv", "p2_self_qa.tsv", "thin_contigs.fasta",
@@ -131,37 +138,45 @@ def cmd_run(args) -> int:
     work = os.path.abspath(os.path.join(args.work, WORK_NAME))
     if os.path.isdir(work):
         shutil.rmtree(work)
-    os.makedirs(os.path.join(work, "trimming"))
+    os.makedirs(work)
     example = os.path.join(work, "example")
     subprocess.run([sys.executable, os.path.join(REPO, "tools", "make_example.py"), example], check=True)
     r1 = os.path.join(example, "Example_isolate_R1.fastq.gz")
     r2 = os.path.join(example, "Example_isolate_R2.fastq.gz")
     record["input"] = {"R1": sha256_gz_content(r1), "R2": sha256_gz_content(r2)}
 
-    started = time.monotonic()
-    trim_dir = os.path.join(work, "trimming")
     t1, t2 = "Example_isolate_trimmed_R1.fastq.gz", "Example_isolate_trimmed_R2.fastq.gz"
-    rc = run_logged([scepter, "-i", r1, "-I", r2, "-o", t1, "-O", t2, "-j", "trimming_report.json",
-                     "-h", "trimming_report.html", "-R", "Example_isolate", "-w", "1",
-                     "--no-color", "--no-summary", "--verbose", *TRIM_FLAGS],
-                    trim_dir, clean_env({}), os.path.join(trim_dir, "trimming.log"))
-    record["trim"] = {"exit": rc, "seconds": round(time.monotonic() - started, 1)}
-    print("trimming exit %d (%.1f s)" % (rc, record["trim"]["seconds"]))
-    if rc != 0:
-        ok = False
-    else:
-        record["trim"]["R1"] = sha256_gz_content(os.path.join(trim_dir, t1))
-        record["trim"]["R2"] = sha256_gz_content(os.path.join(trim_dir, t2))
-        with open(os.path.join(trim_dir, "trimming_report.json"), encoding="utf-8") as handle:
-            report = json.load(handle)
-        summary = report.get("summary", {})
-        record["trim"]["before_reads"] = summary.get("before_filtering", {}).get("total_reads")
-        record["trim"]["after_reads"] = summary.get("after_filtering", {}).get("total_reads")
-        record["trim"]["after_bases"] = summary.get("after_filtering", {}).get("total_bases")
-        record["trim"]["adapter_trimmed_reads"] = report.get("adapter_cutting", {}).get("adapter_trimmed_reads")
-        record["trim"]["filtering_result"] = report.get("filtering_result")
 
-    if rc == 0:
+    def trim(folder: str, flags: list) -> dict:
+        started = time.monotonic()
+        trim_dir = os.path.join(work, folder)
+        os.makedirs(trim_dir)
+        status = run_logged([scepter, "-i", r1, "-I", r2, "-o", t1, "-O", t2, "-j", "trimming_report.json",
+                             "-h", "trimming_report.html", "-R", "Example_isolate", "-w", "1",
+                             "--no-color", "--no-summary", "--verbose", *flags],
+                            trim_dir, clean_env({}), os.path.join(trim_dir, "trimming.log"))
+        done = {"exit": status, "seconds": round(time.monotonic() - started, 1)}
+        if status == 0:
+            done["R1"] = sha256_gz_content(os.path.join(trim_dir, t1))
+            done["R2"] = sha256_gz_content(os.path.join(trim_dir, t2))
+            with open(os.path.join(trim_dir, "trimming_report.json"), encoding="utf-8") as handle:
+                report = json.load(handle)
+            summary = report.get("summary", {})
+            done["before_reads"] = summary.get("before_filtering", {}).get("total_reads")
+            done["after_reads"] = summary.get("after_filtering", {}).get("total_reads")
+            done["after_bases"] = summary.get("after_filtering", {}).get("total_bases")
+            done["adapter_trimmed_reads"] = report.get("adapter_cutting", {}).get("adapter_trimmed_reads")
+            done["filtering_result"] = report.get("filtering_result")
+        return done
+
+    record["trim"] = trim("trimming", TRIM_FLAGS)
+    record["quality_trim"] = trim("quality trimming", QUALITY_TRIM_FLAGS)
+    for label, done in (("trimming", record["trim"]), ("quality trimming", record["quality_trim"])):
+        print("%s exit %d, %s of %s reads kept (%.1f s)" % (label, done["exit"], done.get("after_reads"),
+                                                           done.get("before_reads"), done["seconds"]))
+        ok = ok and done["exit"] == 0
+
+    if record["trim"]["exit"] == 0:
         started = time.monotonic()
         extra = dict(PROFILE)
         if os.path.isfile(sketch):
@@ -213,9 +228,9 @@ def cmd_compare(args) -> int:
 
     same("example reads R1", a["input"]["R1"], b["input"]["R1"])
     same("example reads R2", a["input"]["R2"], b["input"]["R2"])
-    for key in ("R1", "R2", "before_reads", "after_reads", "after_bases", "adapter_trimmed_reads",
-                "filtering_result"):
-        same("trimming %s" % key, a.get("trim", {}).get(key), b.get("trim", {}).get(key))
+    for which, label in (("trim", "trimming"), ("quality_trim", "quality trimming")):
+        for key in TRIM_ANSWERS:
+            same("%s %s" % (label, key), a.get(which, {}).get(key), b.get(which, {}).get(key))
     fa, fb = a.get("assembly", {}).get("files", {}), b.get("assembly", {}).get("files", {})
     same("assembly files written", sorted(fa), sorted(fb))
     for name in sorted(set(fa) & set(fb)):
@@ -240,7 +255,7 @@ def cmd_compare(args) -> int:
         print("\n".join(problems))
         print("\n%d difference(s) between %s and %s" % (len(problems), a["platform"], b["platform"]))
         return 1
-    print("identical: trimmed reads, %d assembly files, contig headers and self-test answers (%s vs %s)"
+    print("identical: trimmed reads (standard and quality trimming), %d assembly files, contig headers and self-test answers (%s vs %s)"
           % (len(fa), a["platform"], b["platform"]))
     return 0
 

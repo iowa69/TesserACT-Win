@@ -97,8 +97,9 @@ PAGE_TITLE: Dict[str, str] = {
 PAGE_INTRO: Dict[str, str] = {
     "samples": "Add the read files of your samples and choose where the results go. "
                "Each sample needs two files: Read 1 and Read 2.",
-    "trimming": "Trimming cleans the reads before assembly. The standard settings are tuned "
-                "for assembly. Most people never change them.",
+    "trimming": "Trimming cleans the reads before assembly. The standard removes only what does "
+                "not belong to the genome: leftover adapters and false runs of G. Most people "
+                "never change it.",
     "assembly": "The standard settings suit most bacterial isolates. You can press Start "
                 "without changing anything.",
     "run": "The samples are trimmed and assembled one at a time. When the run has finished, "
@@ -239,19 +240,21 @@ TRIM_LABEL: Dict[str, str] = {
 #: Words that follow the field, where there are any.
 TRIM_SUFFIX: Dict[str, str] = {"min_length": "bases"}
 
+#: What was measured before these options were switched off (1.9.2), and whose choice it is.
+QUALITY_TRIMMING_NOTE = (
+    "Off by default, because in tests on ten samples the quality options changed little (one result a "
+    "little better, two a little worse); you may try them on unusually poor reads.")
+
 TRIM_HOVER: Dict[str, str] = {
     "remove_adapters":
         "Removes leftover adapters: short artificial pieces added to the DNA for sequencing, "
         "which are found automatically. Leave it on.",
     "trim_low_quality_ends":
-        "Cuts off the end of a read where its quality becomes very poor; the cut is gentle on "
-        "purpose, because harder trimming gives worse assemblies. Leave it on.",
+        "Cuts off the end of a read where its quality becomes very poor. " + QUALITY_TRIMMING_NOTE,
     "remove_poor_reads":
-        "Throws away reads that are poor along their whole length or contain many unknown "
-        "bases (N). Leave it on.",
+        "Throws away reads that are poor all along or hold many unknown bases (N). " + QUALITY_TRIMMING_NOTE,
     "remove_short_reads":
-        "Throws away reads that are very short after trimming, because they are too short to "
-        "help the assembly. Leave it on.",
+        "Throws away reads that are very short after trimming. " + QUALITY_TRIMMING_NOTE,
     "trim_polyg":
         "Removes the false run of G that NextSeq and NovaSeq machines can add at the end of a "
         "read. It acts only on data from those machines, so it is safe to leave on.",
@@ -385,8 +388,8 @@ HOVER: Dict[str, str] = {
     "start": "Trims and assembles the ready samples with the settings shown above. It begins "
              "at once.",
     "more_options": "Shows the settings that are rarely changed. All of them begin at the standard.",
-    "reset_trimming": "Puts every setting on this page back to the standard, which is tuned "
-                      "for assembly.",
+    "reset_trimming": "Puts every setting on this page back to the standard: only adapters and "
+                      "false runs of G are removed.",
     "reset_assembly": "Puts every setting on this page back to the standard.",
     # samples
     "add_files": "Choose FASTQ files: both files of each sample. You can select many at once.",

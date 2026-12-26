@@ -489,6 +489,7 @@ class Walk:
         trimming.open_more()
         self.settle(0.2)
         trimming.set_value("own_adapters", True)
+        trimming.set_value("trim_low_quality_ends", True)      # its number is greyed until then
         trimming.load()
         field = trimming.numbers["end_quality"]
         field.focus_force()

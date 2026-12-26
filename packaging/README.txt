@@ -18,7 +18,7 @@ How to use it
 -------------
 1. Samples    Add your read files (two per sample: Read 1 and Read 2) or a whole
               folder, and choose where the results should go.
-2. Trimming   Optional. The standard settings are already ticked.
+2. Trimming   Optional. The standard removes only adapters and false runs of G.
 3. Assembly   Optional. The standard settings suit most bacterial isolates.
 4. Start      Samples are trimmed and assembled one at a time.
 

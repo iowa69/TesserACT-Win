@@ -219,8 +219,11 @@ def test_a_number_behind_an_unticked_box_is_not_a_change():
     assert st.assembly_more_changed(assembly) == (model.default_threads() > 1)
     assert st.trim_changed(TrimSettings(keep_trimmed_reads=False))
     assert not st.trim_more_changed(TrimSettings(keep_trimmed_reads=False))
-    assert st.trim_more_changed(TrimSettings(end_quality=20))
-    assert not st.trim_more_changed(TrimSettings(end_quality=20, trim_low_quality_ends=False))
+    assert st.trim_more_changed(TrimSettings(trim_low_quality_ends=True, end_quality=20))
+    assert not st.trim_changed(TrimSettings(end_quality=20, min_mean_quality=30, base_quality=30, max_low_percent=1,
+                                            min_length=99))
+    assert st.trim_changed(TrimSettings(trim_low_quality_ends=True))
+    assert not st.trim_more_changed(TrimSettings(trim_low_quality_ends=True))    # the tick is on the page itself
 
 
 def test_trimming_step_says_not_used_when_no_sample_is_trimmed():
@@ -919,7 +922,17 @@ def test_trimming_options_change_correct_themselves_and_reset(window, tmp_path):
     assert shell.bottom.back.winfo_ismapped() and str(shell.bottom.next.cget("text")) == "Next: Assembly"
     assert str(shell.bottom.start.cget("text")) == "Start (3 samples)"       # the same Start on every step
     assert not page.more.is_open and not page.more.changed
-    assert all(page.ticks[name].checked for name in page.ON_PAGE)
+    assert {name for name in page.ON_PAGE if page.ticks[name].checked} == {
+        "remove_adapters", "trim_polyg", "keep_trimmed_reads"}
+    # the quality options are off, and so are the numbers behind them, until one is ticked
+    for tick, numbers in (("trim_low_quality_ends", ("end_quality",)), ("remove_short_reads", ("min_length",)),
+                          ("remove_poor_reads", ("min_mean_quality", "base_quality", "max_low_percent"))):
+        assert all(page.numbers[number].instate(["disabled"]) for number in numbers)
+        page.ticks[tick].tick.invoke()
+        shell.settle()
+        assert getattr(shell.state.trim, tick) is True and shell.stepper.sub("trimming") == "changed"
+        assert all(page.numbers[number].instate(["!disabled"]) for number in numbers)
+    assert not page.more.changed
 
     page.ticks["trim_polyg"].tick.invoke()
     shell.settle()
@@ -1032,6 +1045,7 @@ def test_start_hands_the_run_page_the_whole_batch_at_once(window, tmp_path):
     shell.assembly_page.open_more()
     shell.assembly_page.mode.buttons["fast"].invoke()
     shell.show_step(1)
+    shell.trimming_page.ticks["remove_short_reads"].tick.invoke()        # its number is greyed until then
     field = shell.trimming_page.numbers["min_length"]
     shell.trimming_page.open_more()
     field.delete(0, "end")
@@ -1055,7 +1069,7 @@ def test_start_hands_the_run_page_the_whole_batch_at_once(window, tmp_path):
     assert all(os.path.isfile(a) and os.path.isfile(b) for s in config.samples for a, b in s.lanes)
     assert config.results_dir == os.path.join(folder, branding.RESULTS_DIR_NAME)
     assert config.existing is Existing.SKIP
-    assert config.trim.min_length == 60 and config.assembly.mode == "fast"
+    assert config.trim.remove_short_reads and config.trim.min_length == 60 and config.assembly.mode == "fast"
     assert config.trim is not shell.state.trim and config.assembly is not shell.state.assembly
     assert settings_map.validate_trim(config.trim) == [] and settings_map.validate_assembly(config.assembly) == []
     assert [name for name, _why in left_out] == ["EC_09"] and left_out[0][1].startswith("No Read 2 file found.")
@@ -1461,6 +1475,7 @@ def test_every_option_explains_itself_in_the_help_line_on_focus(window):
     page.ticks["remove_adapters"].tick.focus_force()
     shell.settle()
     assert shell.help_line.text == texts.TRIM_HOVER["remove_adapters"]
+    page.ticks["trim_low_quality_ends"].tick.invoke()            # its number is greyed until then
     page.numbers["end_quality"].focus_force()
     shell.settle()
     assert shell.help_line.text == texts.TRIM_HOVER["end_quality"]
@@ -1519,6 +1534,8 @@ def _shots(folder):
             calm(shell)
             grab(shell, "trimming_%s" % tag)
             shell.trimming_page.open_more()
+            shell.trimming_page.set_value("trim_low_quality_ends", True)
+            shell.trimming_page.load()
             shell.trimming_page.numbers["end_quality"].set_value(20, notify=True)
             shell.trimming_page.numbers["end_quality"].focus_force()
             shell.settle(2)

@@ -13,8 +13,9 @@
              file from the program's own folder.
 ``compare``  makes two synthetic read sets with tests/tools/gen.py (one with MiSeq-style
              read names, one with NovaSeq-style names so that poly-G trimming switches
-             itself on), trims each with both programs using the flags the app passes,
-             and requires: identical decompressed reads and an identical JSON report
+             itself on), trims each with both programs using the flags the app passes, once
+             as its standard is and once with the quality options ticked as well, and
+             requires: identical decompressed reads and an identical JSON report
              apart from the run-specific fields at ``-w 1``; identical reads at ``-w 8``.
              Then one set again as plain FASTQ with a small detection sample, so that
              the sampler seeks: that seek is the one line the port changes (T1), and
@@ -51,8 +52,10 @@ REPO = HERE.parent.parent.parent
 EXE = ".exe" if os.name == "nt" else ""
 GEN = REPO / "tests" / "tools" / "gen.py"
 
-#: The flags the app passes for the standard ticks (audit section B3).
-STANDARD_FLAGS = [
+#: The flags the app passes for the standard ticks: adapters and poly-G tails only.
+STANDARD_FLAGS = ["--no-color", "--no-summary", "--verbose", "-Q", "-L"]
+#: The same with the three quality options ticked as well (audit section B3).
+QUALITY_FLAGS = [
     "--no-color", "--no-summary", "--verbose",
     "--cut_tail", "--cut_tail_mean_quality", "10",
     "--qualified_quality_phred", "15", "--unqualified_percent_limit", "40", "--n_base_limit", "5",
@@ -260,14 +263,14 @@ def leaves(node, prefix: str = "") -> Iterator[Tuple[str, object]]:
 
 
 def trim(program: Path, r1: Path, r2: Path, out: Path, sample: str, threads: int,
-         extra: Sequence[str] = ()) -> dict:
+         flags: Sequence[str] = STANDARD_FLAGS) -> dict:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     cmd = [str(program), "-i", str(r1), "-I", str(r2),
            "-o", "%s_trimmed_R1.fastq.gz" % sample, "-O", "%s_trimmed_R2.fastq.gz" % sample,
            "-j", "trimming_report.json", "-h", "trimming_report.html", "-R", sample,
-           "-w", str(threads)] + STANDARD_FLAGS + list(extra)
+           "-w", str(threads)] + list(flags)
     env = dict(os.environ)
     env.pop("SCEPTER_PORT_SELFTEST", None)
     proc = subprocess.run(cmd, cwd=str(out), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -287,11 +290,13 @@ def compare(staged: Path, reference: Path, work: Path, logs: Path, log: Log) -> 
     log.say("staged     %s\nreference  %s" % (staged, reference))
     sets = make_read_sets(work, log)
     summary: Dict[str, dict] = {}
-    for name, (r1, r2, pairs) in sets.items():
+    for name, flags, (r1, r2, pairs) in [
+            (name + suffix, flags, sets[name]) for name in sets
+            for suffix, flags in (("", STANDARD_FLAGS), ("-quality", QUALITY_FLAGS))]:
         raw_bases = reads_digest(r1)[2] + reads_digest(r2)[2]
         log.say("%s, -w 1" % name)
-        a = trim(staged, r1, r2, work / "run" / name / "staged-w1", name, 1)
-        b = trim(reference, r1, r2, work / "run" / name / "reference-w1", name, 1)
+        a = trim(staged, r1, r2, work / "run" / name / "staged-w1", name, 1, flags)
+        b = trim(reference, r1, r2, work / "run" / name / "reference-w1", name, 1, flags)
         if not log.check(a["exit"] == 0 and b["exit"] == 0,
                          "both programs exit 0 (staged %d, reference %d)" % (a["exit"], b["exit"])):
             log.say(a["stderr"][-2000:] + b["stderr"][-2000:])
@@ -303,13 +308,14 @@ def compare(staged: Path, reference: Path, work: Path, logs: Path, log: Log) -> 
                                 "nothing about it%s" % ("" if not alarming else ": " + alarming[0]))
         polyg = "enabling polyG trimming" in a["stderr"]
         trimmed_g = a["json"]["scepter"]["run"]["polyg_trimmed_reads"]
-        if name == "novaseq":
+        if name.startswith("novaseq"):
             log.check(polyg and trimmed_g > 0, "poly-G trimming switched itself on (%d reads trimmed)" % trimmed_g)
         else:
             log.check(not polyg and trimmed_g == 0, "poly-G trimming stayed off")
         kept = a["r1"][1]
         after_bases = a["r1"][2] + a["r2"][2]
-        log.check(0 < kept < pairs and after_bases < raw_bases,
+        # Only the quality options throw pairs away that still hold a sequence.
+        log.check((0 < kept < pairs if flags is QUALITY_FLAGS else 0 < kept <= pairs) and after_bases < raw_bases,
                   "trimming did real work: %d of %d pairs kept, %d of %d bases" % (kept, pairs, after_bases, raw_bases))
         log.check(a["r1"] == b["r1"] and a["r2"] == b["r2"],
                   "decompressed trimmed reads identical (R1 %s, R2 %s)" % (a["r1"][0][:16], a["r2"][0][:16]))
@@ -325,8 +331,8 @@ def compare(staged: Path, reference: Path, work: Path, logs: Path, log: Log) -> 
         shutil.rmtree(work / "run" / name)
 
         log.say("%s, -w 8" % name)
-        a = trim(staged, r1, r2, work / "run" / name / "staged-w8", name, 8)
-        b = trim(reference, r1, r2, work / "run" / name / "reference-w8", name, 8)
+        a = trim(staged, r1, r2, work / "run" / name / "staged-w8", name, 8, flags)
+        b = trim(reference, r1, r2, work / "run" / name / "reference-w8", name, 8, flags)
         if log.check(a["exit"] == 0 and b["exit"] == 0, "both programs exit 0"):
             log.check(a["r1"] == b["r1"] and a["r2"] == b["r2"], "decompressed trimmed reads identical at 8 workers")
             log.check((a["r1"], a["r2"]) == w1, "and identical to the reads written with 1 worker")
@@ -355,9 +361,9 @@ def compare_plain(staged: Path, reference: Path, work: Path, read_set: Tuple[Pat
             shutil.copyfileobj(src, dst)
         plain.append(folder / name)
     log.say("miseq as plain FASTQ, sample of 2000 reads, -w 1")
-    extra = ["--sample-reads", "2000"]
-    a = trim(staged, plain[0], plain[1], work / "run" / "plain" / "staged", "plain", 1, extra)
-    b = trim(reference, plain[0], plain[1], work / "run" / "plain" / "reference", "plain", 1, extra)
+    flags = QUALITY_FLAGS + ["--sample-reads", "2000"]
+    a = trim(staged, plain[0], plain[1], work / "run" / "plain" / "staged", "plain", 1, flags)
+    b = trim(reference, plain[0], plain[1], work / "run" / "plain" / "reference", "plain", 1, flags)
     result: dict = {}
     if log.check(a["exit"] == 0 and b["exit"] == 0,
                  "both programs exit 0 (staged %d, reference %d)" % (a["exit"], b["exit"])):

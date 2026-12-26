@@ -80,12 +80,17 @@ about a minute.
 
 ### 2. Trimming (optional)
 
-![The Trimming page: the standard options, already ticked](docs/img/2-trimming.png)
+![The Trimming page with the standard options](docs/img/2-trimming.png)
 
-The standard settings are already ticked: remove adapters, trim low-quality ends, remove
-poor and very short reads, trim poly-G tails. They are scepter's settings for assembly.
+The standard removes only what does not belong to the genome: leftover adapters, and the
+false runs of G that NextSeq and NovaSeq machines can add at the end of a read.
+
+Trimming by quality (low-quality ends, poor reads, very short reads) is off. In our tests on
+ten samples it changed little: one assembly became slightly better, two slightly worse. Tick
+these options if you want to try them on unusually poor reads.
+
 Each option explains itself when you rest the mouse on it. Untick **Trim** on a sample to
-assemble its reads as they are.
+assemble its reads as they are, which is what the `tesseract` command on Linux does.
 
 ### 3. Assembly (optional)
 

@@ -372,7 +372,7 @@ def source_notes(name: str, engine: dict, old: Path, new: Path) -> List[str]:
                 parts.append("now take or no longer take a value: " + _some(["--" + o for o in retyped]))
             notes.append("scepter's options changed (%s): check the command the program builds "
                          "(tesseract_win/settings_map.py, scepter_command) and run tests/test_settings_map.py, "
-                         "which compares it with scepter's own 'assembly' preset" % "; ".join(parts))
+                         "which compares the quality options with scepter's own 'assembly' preset" % "; ".join(parts))
     for licence in ("LICENSE", "NOTICE"):
         if (old / licence).is_file() and (new / licence).is_file() and \
                 (old / licence).read_bytes() != (new / licence).read_bytes():

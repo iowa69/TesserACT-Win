@@ -10,6 +10,7 @@ where the bookkeeping matters.
 from __future__ import annotations
 
 import gzip
+import json
 import os
 import queue
 import shutil
@@ -21,10 +22,10 @@ import time
 
 import pytest
 
-from tesseract_win import batch, fsutil, osapi, results
+from tesseract_win import batch, fsutil, osapi, results, settings_map
 from tesseract_win.model import (BatchFinished, BatchProgress, BatchStarted, EndReason, Existing, LogLine,
-                                 Notice, RunStatus, Sample, SampleFinished, SampleStatusChanged, StageProgress,
-                                 StopMode, Working)
+                                 Notice, RunConfig, RunStatus, Sample, SampleFinished, SampleStatusChanged,
+                                 StageProgress, StopMode, TrimSettings, Working)
 
 from .test_sample_run import (THREADS, calls, config_for, make_reads, posix_only, real_engines, set_plan,
                               snapshot, stand_in_engines, tiny_reads)
@@ -929,6 +930,48 @@ def test_space_needed_and_the_interrupted_run_of_an_empty_folder(tmp_path):
 
 
 # ============================================================================ added by the review
+
+#: What 0.2.0 and 1.9.1b1 wrote for a run with nothing changed: every option with its value, so the
+#: file cannot tell a choice of the user from a standard nobody touched.
+OLD_TRIM = {
+    "adapter_r1": "", "adapter_r2": "", "base_quality": 15, "end_quality": 10, "fixed_trim": False,
+    "keep_trimmed_reads": True, "max_low_percent": 40, "min_length": 50, "min_mean_quality": 15,
+    "own_adapters": False, "remove_adapters": True, "remove_poor_reads": True, "remove_short_reads": True,
+    "trim_front": 0, "trim_low_quality_ends": True, "trim_low_quality_starts": False, "trim_polyg": True,
+    "trim_polyx": False, "trim_tail": 0}
+OLD_ASSEMBLY = {"drop_short_contigs": False, "force": False, "genome_size_mb": 5.0, "know_genome_size": False,
+                "min_contig": 500, "mode": "standard", "polish": False, "scaffold": True, "threads": 8}
+
+
+@pytest.mark.parametrize("version", ["0.2.0", "1.9.1b1"])
+def test_a_run_begun_with_an_earlier_version_is_continued_with_its_own_settings(tmp_path, version):
+    """One batch, one way of working: its samples must not be made half with the old standard and
+    half with the new one. A new run starts from the pages, so with today's standard."""
+    folder = str(tmp_path / "results")
+    os.makedirs(folder)
+    samples = [Sample(name, [tiny_reads(tmp_path / "reads", name)], trim=True) for name in ("S01", "S02")]
+    results.save_last_run(folder, RunConfig(folder, samples),
+                          {"S01": (RunStatus.FAILED, "x"), "S02": (RunStatus.ASSEMBLING, "")},
+                          started_at="2026-12-20T18:00:00")
+    path = results.last_run_path(folder)
+    with open(path, encoding="utf-8") as handle:
+        stored = json.load(handle)
+    stored["program_version"] = version
+    stored["config"].update(trim=OLD_TRIM, assembly=OLD_ASSEMBLY)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(stored, handle)
+
+    for config, name in ((batch.interrupted_run(folder).config, "S02"), (batch.failed_config(folder), "S01")):
+        assert [sample.name for sample in config.samples] == [name]
+        assert config.trim.to_dict() == OLD_TRIM and config.assembly.to_dict() == OLD_ASSEMBLY
+        assert config.trim != TrimSettings()
+        # The same command as before, the same name for the settings, and words that say what they are.
+        assert "--no-polish" in settings_map.tesseract_command("asm", config.assembly, read1="a", read2="b",
+                                                               out_dir_name="assembly")
+        assert settings_map.settings_fingerprint(config.trim, config.assembly, True) == "s1-66c2249353ac7c9c"
+        assert settings_map.describe(config.trim, config.assembly, True) == \
+            "standard and quality trimming, standard assembly, 8 threads"
+
 
 @posix_only
 def test_continue_is_still_offered_after_the_failed_samples_were_tried_again(tmp_path):
