@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import gc
 import gzip
+import importlib.util
 import json
 import os
 import sys
@@ -1309,6 +1310,27 @@ def test_a_fault_in_the_window_is_said_in_a_bar_and_nothing_stops(window):
     shell.run_page.note_interruption = lambda: told.append("windows")
     shell._session_ending()
     assert told == ["windows"] and not shell.closed and shell.run_page.close_asked == 0
+
+
+@pytest.mark.gui
+@needs_display
+@pytest.mark.skipif(importlib.util.find_spec("tkinterdnd2") is None, reason="tkinterdnd2 is not installed here")
+def test_files_dropped_on_the_window_with_the_real_package(window, tmp_path):
+    folder = _reads(tmp_path, ("KP_001",), folder="my reads")
+    files = sorted(os.path.join(folder, name) for name in os.listdir(folder))
+    shell = window()
+    page, root = shell.samples_page, shell.root
+    assert page.drop_enabled is True
+    windows = root.tk.call("tk", "windowingsystem") == "win32"
+    kind = "CF_HDROP" if windows else "text/uri-list"
+    # what the package does when the mouse brings files and lets them go
+    call = root.tk.call
+    call("tkdnd::generic::SetDroppedData", tuple(files))
+    call("tkdnd::generic::HandleEnter", ".", "another program", (kind,), (), ("copy", "move"), ())
+    assert str(call("tkdnd::generic::HandlePosition", ".", "", (), 5, 5)) == "copy"
+    assert str(call("tkdnd::generic::HandleDrop", ".", "", (), 5, 5, 0)) == "copy"
+    assert shell.settle(15)
+    assert [sample.name for sample in shell.state.samples] == ["KP_001"]
 
 
 @pytest.mark.gui

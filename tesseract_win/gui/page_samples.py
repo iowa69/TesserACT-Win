@@ -99,6 +99,16 @@ def sample_row(state: st.AppState, sample: Sample) -> Dict[str, Any]:
 BOX_ON, BOX_OFF = "\u2611", "\u2610"
 
 
+def _give_drop_methods(root: Any, wrapper: type) -> None:
+    """``tkinterdnd2`` adds its methods to every widget but not to a plain ``tk.Tk`` window.
+
+    Without this the window cannot be a place to drop files on: ``drop_target_register`` is
+    missing and :meth:`SamplesPage._enable_drop` gives up.
+    """
+    if not isinstance(root, wrapper):
+        root.__class__ = type("WindowWithDrop", (type(root), wrapper), {})
+
+
 class SamplesPage(w.Frame):
     """Step 1 of the window."""
 
@@ -679,30 +689,31 @@ class SamplesPage(w.Frame):
 
     # ====================================================================== drag and drop
     def _enable_drop(self) -> bool:
-        """Accept files dropped on the window, if ``tkinterdnd2`` is there. Silent otherwise."""
+        """Accept files dropped on the window, if ``tkinterdnd2`` is there. Otherwise only the log says why not."""
         if self.state.demo:
             return True                                  # screenshots show the usual first screen
         try:
             from tkinterdnd2 import DND_FILES, TkinterDnD
             root = self.winfo_toplevel()
             TkinterDnD._require(root)
+            _give_drop_methods(root, TkinterDnD.DnDWrapper)
             root.drop_target_register(DND_FILES)
             root.dnd_bind("<<Drop>>", self._dropped)
             return True
-        except Exception:
-            log.info("drag and drop is not available; the Add buttons do the same")
+        except Exception as error:
+            log.info("drag and drop is not available, the Add buttons do the same (%s: %s)", type(error).__name__, error)
             return False
 
     def _dropped(self, event: Any) -> str:
-        action = getattr(event, "action", "copy") or "copy"
+        """The answer tells the other program what became of its files. Never "move": it may delete them then."""
         if self.state.running or not self.winfo_ismapped():
-            return action
+            return "refuse_drop"
         try:
             items = [str(item) for item in self.tk.splitlist(getattr(event, "data", "") or "")]
         except tk.TclError:
             items = []
         self.drop(items)
-        return action
+        return "copy"
 
     def drop(self, items: Sequence[str]) -> None:
         """What a drop does with the things that were dropped."""
