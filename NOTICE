@@ -17,7 +17,7 @@ scepter (the read trimmer, engines\scepter.exe)
   Windows compatibility layer in engines/win/scepter.
 
 Mathematical functions (engines/win/tesseract/ts_math*, linked into tesseract-asm.exe)
-  exp, exp2, log, log2, pow and logf after Arm's "optimized routines", in the copy of the
+  exp, exp2, log, log2, pow, logf and expf after Arm's "optimized routines", in the copy of the
   musl C library 1.2.5. Copyright (c) 2017-2018, Arm Limited. MIT licence.
   https://github.com/ARM-software/optimized-routines
   log10, log1p, expm1, erfc and lgamma after FDLIBM.
@@ -25,6 +25,10 @@ Mathematical functions (engines/win/tesseract/ts_math*, linked into tesseract-as
   Developed at SunSoft, a Sun Microsystems, Inc. business.
   Permission to use, copy, modify, and distribute this software is freely granted,
   provided that this notice is preserved.
+
+Plastr (the drawing of the assembly graph inside report.html, part of tesseract-asm.exe)
+  Copyright (c) 2026 Giovanni Lorenzin. MIT licence.
+  https://github.com/iowa69/plaster
 
 zlib (linked into both engines)
   Copyright (c) 1995-2024 Jean-loup Gailly and Mark Adler. zlib licence.

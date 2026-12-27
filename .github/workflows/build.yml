@@ -71,7 +71,7 @@ jobs:
     name: Linux reference
     runs-on: ubuntu-24.04
     needs: corpus
-    # TesserACT 1.9.1b1 has twice the C++ tests of 1.6.2, and five assemblies per read set are compared.
+    # TesserACT 1.9.2 has more than twice the C++ tests of 1.6.2, and five assemblies per read set are compared.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
@@ -271,6 +271,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
+            # what is new, in the words for users; without this file nothing is published
+            cat "docs/releases/${GITHUB_REF_NAME#v}.md" || exit 1
+            echo
+            echo "---"
+            echo
             echo "Download **TesserACT-Win-${GITHUB_REF_NAME#v}-win64-portable.zip**, extract it, and double-click \`TesserACT-Win.exe\`."
             echo
             echo "The program is not code-signed: Windows will show \"Windows protected your PC\" the first time. Click **More info**, then **Run anyway**. \`SHA256SUMS.txt\` lets you check that the file is exactly what this build produced:"
@@ -281,7 +286,7 @@ jobs:
             echo
             echo "Built by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), which also checked that the Windows engines give byte-identical output to the Linux engines."
           } > notes.md
-          # 1.9.1b1, 2.0.0rc1: a beta is marked as such, and the download link of the README stays with the
+          # 1.9.1b1 or 2.0.0rc1: a beta is marked as such, and the download link of the README stays with the
           # newest finished version.
           pre=""
           case "${GITHUB_REF_NAME#v}" in *[abc]*) pre="--prerelease" ;; esac

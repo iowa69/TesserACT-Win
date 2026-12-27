@@ -63,3 +63,16 @@ def test_the_pipeline_publishes_a_beta_as_a_beta(tag, beta):
     text = (REPO / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
     assert '*[abc]*) pre="--prerelease"' in text
     assert bool(re.search("[abc]", tag)) is beta
+
+
+def test_the_readme_and_the_release_notes_are_of_this_version():
+    """The pipeline puts docs/releases/VERSION.md in front of the release text and stops without it."""
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "TesserACT-Win %s runs TesserACT\n%s" % (versions.APP_VERSION, versions.TESSERACT_VERSION) in readme
+    assert "docs/releases/%s.md" % versions.APP_VERSION in readme
+    text = (REPO / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    assert 'cat "docs/releases/${GITHUB_REF_NAME#v}.md" || exit 1' in text
+    notes = (REPO / "docs" / "releases" / (versions.APP_VERSION + ".md")).read_text(encoding="utf-8")
+    assert "TesserACT **%s**" % versions.TESSERACT_VERSION in notes
+    assert ("beta" in notes.splitlines()[0]) is bool(re.search("[abc]", versions.APP_VERSION))
+    assert not re.search(r"/home/|/media/|[A-Z]:\\|@@", notes)
