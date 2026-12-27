@@ -42,7 +42,8 @@ New since 1.9.1 beta 1:
 - **Wrong joins are found and opened again** (`TESSERACT_MOSAIC`). Where a sequence stands several times in a genome, a contig
   can start in one copy and go on in another. The reads show it: some leave the contig at one point, others enter it a little
   later, and none goes through. The contig gets the letters of its own copy when the reads give them, and is opened otherwise.
-  So an assembly can have a few contigs more than with 1.9.1; at these places they are right now.
+  This prefers precision to length: it also opens places where the two sides do belong together and only the letters between them
+  came from another copy. So an assembly can have a few contigs more than with 1.9.1.
 - **Circular only with proof of the length** (`TESSERACT_RING_PROOF`). A contig loses the name `_circular` when a part of it can
   come round again within the reach of one read pair, because nobody can say then how often it does. The sequence stays complete.
 - **The assembly graph in the report.** `report.html` opens with the result: the numbers, then a picture of the assembly graph
@@ -108,16 +109,46 @@ For single isolates only: a mixture of organisms is not what this version is mad
 
 Ten genomes used during the development:
 
-@@TEN@@
+Each cell: SPAdes / this version. Contigs of at least 500 bases, scored with QUAST against the finished genome of the same isolate.
+Hidden length errors: 10 bases or more lost or added inside a contig.
+
+| Genome | Contigs | NGA50 | Misassemblies | Mismatches per 100 kb | Hidden length errors |
+|---|---|---|---|---|---|
+| K1 | 103 / 68 | 179,217 / 239,477 | 1 / 0 | 1.01 / 0.50 | 8 / 2 |
+| K2 | 148 / 87 | 135,648 / 230,968 | 1 / 2 | 3.16 / 1.97 | 10 / 6 |
+| K3 | 75 / 64 | 276,182 / 302,298 | 2 / 0 | 1.57 / 0.15 | 7 / 0 |
+| K4 | 84 / 69 | 270,586 / 291,802 | 1 / 0 | 1.33 / 0.61 | 3 / 0 |
+| K5 | 93 / 58 | 141,964 / 289,963 | 0 / 0 | 6.93 / 5.48 | 13 / 4 |
+| K6 | 146 / 105 | 129,352 / 185,719 | 0 / 1 | 2.28 / 3.42 | 11 / 8 |
+| K7 | 100 / 53 | 159,643 / 378,418 | 0 / 0 | 2.71 / 0.67 | 8 / 5 |
+| K8 | 69 / 38 | 209,763 / 398,376 | 0 / 0 | 0.60 / 0.14 | 8 / 1 |
+| K9 | 114 / 101 | 246,761 / 326,983 | 4 / 1 | 0.46 / 0.04 | 1 / 1 |
+| K10 | 39 / 30 | 468,392 / 468,041 | 0 / 0 | 0.06 / 0.00 | 1 / 0 |
+| all | 971 / 673 | mean 221,750 / 311,204 | 9 / 4 | mean 2.01 / 1.30 | 70 / 27 |
 
 Genomes that were kept aside; no rule was developed on them:
 
-@@EXAM@@
+Each cell: SPAdes / this version. Contigs of at least 500 bases, scored with QUAST against the finished genome of the same isolate.
+Hidden length errors: 10 bases or more lost or added inside a contig.
 
-## What is new in 1.8.0 beta 2
+| Genome | Contigs | NGA50 | Misassemblies | Mismatches per 100 kb | Hidden length errors |
+|---|---|---|---|---|---|
+| K11 | 161 / 73 | 185,769 / 203,010 | 0 / 0 | 1.08 / 0.86 | 5 / 7 |
+| K12 | 75 / 64 | 322,481 / 322,490 | 3 / 4 | 1.59 / 1.53 | 0 / 0 |
+| K13 | 114 / 85 | 209,303 / 220,382 | 1 / 0 | 0.76 / 0.36 | 0 / 0 |
+| K14 | 26 / 15 | 739,807 / 764,509 | 0 / 0 | 0.97 / 0.10 | 3 / 0 |
+| K15 | 64 / 39 | 217,329 / 399,857 | 0 / 0 | 0.34 / 0.17 | 10 / 1 |
+| K16 | 54 / 44 | 308,807 / 308,881 | 0 / 0 | 0.04 / 0.05 | 4 / 0 |
+| K17 | 34 / 26 | 407,163 / 714,815 | 0 / 0 | 0.59 / 0.00 | 3 / 1 |
+| K18 | 163 / 160 | 39,242 / 34,210 | 7 / 5 | 6.51 / 3.83 | 4 / 5 |
+| K19 | 18 / 15 | 385,947 / 423,733 | 0 / 0 | 0.25 / 0.00 | 1 / 0 |
+| K20 | 172 / 170 | 69,352 / 53,361 | 6 / 0 | 3.87 / 0.53 | 42 / 7 |
+| K21 | 62 / 49 | 189,803 / 163,253 | 0 / 1 | 1.69 / 0.80 | 5 / 4 |
+| K22 | 190 / 166 | 30,006 / 31,231 | 0 / 0 | 0.44 / 1.69 | 2 / 3 |
+| K23 | 253 / 237 | 114,024 / 114,204 | 0 / 1 | 2.11 / 0.16 | 0 / 0 |
+| all | 1386 / 1143 | mean 247,617 / 288,764 | 17 / 11 | mean 1.56 / 0.78 | 79 / 28 |
 
-This is a **beta**: try it, compare it with 1.7.0, and report what you see. 1.7.0 stays the
-stable release.
+## What came with 1.8.0 beta 2
 
 Beta 2 over beta 1: the gap-nomination step runs in parallel with identical output (about 40%
 less wall time on a nine-library panel), and two statistical certificates now cross single-copy

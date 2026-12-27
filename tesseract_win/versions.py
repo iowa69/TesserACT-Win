@@ -14,7 +14,7 @@ APP_VERSION = "1.9.2"
 #: Pinned TesserACT release (engine ``tesseract-asm``), its tag and commit.
 TESSERACT_VERSION = "1.9.2"
 TESSERACT_TAG = "v1.9.2"
-TESSERACT_COMMIT = "037d00c084c88e517eb419636444505a09b9446f"
+TESSERACT_COMMIT = "2142373ad3e36c0d06a36bbb485b9cfe957d12ab"
 #: sha256 of the bash ``tesseract`` script that ``readcheck`` and ``postflight`` reproduce.
 #: If upstream changes the script, the parity tests fail until the port is brought in line.
 TESSERACT_WRAPPER_SHA256 = "23d2100dff43d575f6b03b6986c3228fea323f093386db89a9aa12480f244278"
