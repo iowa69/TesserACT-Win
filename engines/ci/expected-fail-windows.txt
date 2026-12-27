@@ -15,8 +15,9 @@
 # install.sh, tesseract-get-models: the program replaces all three) or something Windows
 # cannot do (a symbolic link), never to hide a different result from an engine.
 #
-# The lines about the graph picture were found by running the suite of TesserACT 1.9.2 with the
-# cross-compiled program under Wine: everything else in it passed.
+# The lines about the graph picture were found by running the suite of TesserACT 1.9.1b1 with the
+# cross-compiled program under Wine: everything else in it passed. For 1.9.2 the names were brought
+# up to date from its tests/check_flags.sh; that suite was not run under Wine.
 tesseract-e2e|install.sh --prefix  # checks the Unix install script (bin/, libexec/, the bash wrapper); nothing is installed that way on Windows
 tesseract-flags|TESSERACT_GRAPH_FIGURE_CMD -- figure missing  # the drawing command is a shell script; the Windows program never starts one (guards G14 to G17) and says "not drawn" in its report
 tesseract-flags|tesseract --ledger --evaluate on -- missing output or summary line  # asks for graph.svg too, see the line above; the ledger and the evaluation have checks of their own
