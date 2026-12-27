@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/dir with space/my reads_1.fq.gz + fixtures/dir with space/my reads_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/dir with space/my reads_1.fq.gz + fixtures/dir with space/my reads_2.fq.gz
   OK     gzip                   'my reads_1.fq.gz' is complete
   OK     gzip                   'my reads_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

@@ -1,4 +1,4 @@
 awk: cmd. line:1: fatal: division by zero attempted
-/work/tesseract-1.9.1b1/tesseract: line 287: [: : integer expression expected
-/work/tesseract-1.9.1b1/tesseract: line 288: [: : integer expression expected
-/work/tesseract-1.9.1b1/tesseract: line 289: [: : integer expression expected
+/work/tesseract-1.9.2/tesseract: line 291: [: : integer expression expected
+/work/tesseract-1.9.2/tesseract: line 292: [: : integer expression expected
+/work/tesseract-1.9.2/tesseract: line 293: [: : integer expression expected

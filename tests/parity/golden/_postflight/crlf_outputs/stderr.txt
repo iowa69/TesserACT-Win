@@ -1,1 +1,1 @@
-/work/tesseract-1.9.1b1/tesseract: line 565: [: 0: integer expression expected
+/work/tesseract-1.9.2/tesseract: line 546: [: 0: integer expression expected

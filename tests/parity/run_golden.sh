@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-# Run the REAL tesseract 1.9.1b1 script over the fixtures and record what it does.
+# Run the REAL tesseract 1.9.2 script over the fixtures and record what it does.
 #
 #   run_golden.sh [TOOLCHAIN] [all|noreal|only:<fixture>]
 #
@@ -299,6 +299,10 @@ pf gc_bias_engine_fails gc_bias_engine_fails --
 pf thin_then_gc thin_then_gc --
 pf thin_then_gc_k_given thin_then_gc -- -k 21,33
 pf thin_fails_then_gc_fails thin_fails_then_gc_fails --
+pf late_steps late_steps --
+pf late_steps_idle late_steps_idle --
+pf late_steps_quiet late_steps_quiet --
+pf late_steps_odd late_steps_odd --
 pf user_files_thin_then_gc thin_then_gc "USER_FILES=notes.txt .hidden assembly_stats.tsv" --
 pf user_files_thin_fails retry_rcfail "USER_FILES=notes.txt report.html p2_self_qa.tsv" --
 pf env_override ok TESSERACT_P2_CIRC=off TESSERACT_DEEP_NORM=50 TESSERACT_P2_SPIKEIN= TESSERACT_UNRELATED=1 --

@@ -16,10 +16,11 @@
 [config] TESSERACT_LADDER_LEARN=1
 [config] TESSERACT_LAST_JOINS=1
 [config] TESSERACT_LOOP_RIVAL=0
+[config] TESSERACT_MOSAIC=1
 [config] TESSERACT_ONE_PLACE=1
 [config] TESSERACT_P2_CIRC=verify
 [config] TESSERACT_P2_DETECT_REPORT=1 (on)
-[config] TESSERACT_P2_DETECT_SKETCH=/work/tesseract-1.9.1b1/models/om2detect.sketch
+[config] TESSERACT_P2_DETECT_SKETCH=/work/tesseract-1.9.2/models/om2detect.sketch
 [config] TESSERACT_P2_ENDS=1 (on)
 [config] TESSERACT_P2_LIBGUARD=1 (on)
 [config] TESSERACT_P2_PROVENANCE=1 (on)
@@ -29,8 +30,10 @@
 [config] TESSERACT_POLISH_LOCUS=1
 [config] TESSERACT_REPEAT_JOINT=1
 [config] TESSERACT_REPLICON_TRUE_DEPTH=0
+[config] TESSERACT_RING_PROOF=1
 [config] TESSERACT_ROUTE_SOLVER=1
 [config] TESSERACT_SCAFFOLD_ODDS=1
+[config] TESSERACT_SECOND_LAYER=1
 [config] TESSERACT_SHORT_PIECES=1
 [config] TESSERACT_SINGLE_GUARD=1
 [config] TESSERACT_TANDEM_CERT=1
@@ -52,20 +55,20 @@
   [deep_norm] sel=30.0 target=2.0 peak=19.0 candidates=0 dropped=0
   [deep_norm_counts] enabled=1 ran=1 rule=both selected_pairs=0 thinned_pairs=0 selected_single=0 thinned_single=0 masked_reads=0
   [ec_cap_mask] enabled=1 capTruncatedWalks=0 capStops=0 basesMaskedAtCap=0
-      11,287 bases corrected in 8,195 reads (1 had no trusted anchor), 0.8s
+      11,287 bases corrected in 8,195 reads (1 had no trusted anchor), 0.4s
       19,332 bases masked as unvouchable (0.81% of input)
 [3/7] de Bruijn iterations
   k=21  [weak_kmer] mode=1 cutoff=2 vacant=255 clean=233 witnesses=30 onto_tip=0 onto_occupied=0 joins=30 false_share=4.73e-04 admit=30 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=302 error_rate=5.07e-03 own_flank=0
   k=21  [carrygate] enabled=1 mode=1 carriedKmers=0 readAbsent=0 runs=0 runsTooLong=0 runsNoCompetitor=0 candidates=0 runsGated=0 kmersWithheld=0
-  k=21  count 0.3s  distinct=297,353 solid=295,814 cutoff=2 peak=7.0
-  k=21  graph 0.5s    built                  unitigs=207      total=300256       N50=3302       medCov=6.7
+  k=21  count 0.1s  distinct=297,353 solid=295,814 cutoff=2 peak=7.0
+  k=21  graph 0.3s    built                  unitigs=207      total=300256       N50=3302       medCov=6.7
   k=21  deadends before cleaning: 195
     round 1  tips=17     bubbles=25    chimeras=0     isolated=0    lowdepth=0     deadends=178     unitigs=98       N50=6545
     round 2  tips=1      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=177     unitigs=96       N50=6545
     round 3  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=177     unitigs=96       N50=6545
   k=21  [simplify_count_all] enabled=1 rounds=3 stoppedAtRho=0.509 hiddenStops=0
   k=21  [joindeadends] requested=31 effective=0 roundsSkipped=3 pairsFound=0 calls=0 joined=0
-  k=21  gap close: 2 bridged from 79 nominated end-pairs (2 overlaps tested), 0.1s
+  k=21  gap close: 2 bridged from 79 nominated end-pairs (2 overlaps tested), 0.0s
   k=21  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=79 nominated=72 tested=2 bridged=2 tips=177 walked=187 ambiguousKmers=0 strandRejects=523
   k=21  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=21  [hairpin_keep] enabled=1 kept=0 dropped=0
@@ -73,14 +76,14 @@
   k=33  carry weight raised to 4 (projected peak at final k=99 is 2.8 < 25.0)
   k=33  [weak_kmer] mode=1 cutoff=2 vacant=198 clean=169 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=5.07e-03 own_flank=0
   k=33  [carrygate] enabled=1 mode=1 carriedKmers=294322 readAbsent=41 runs=7 runsTooLong=0 runsNoCompetitor=7 candidates=0 runsGated=0 kmersWithheld=0
-  k=33  count 0.6s  distinct=296,560 solid=295,371 cutoff=2 peak=22.0
-  k=33  graph 0.5s    built                  unitigs=198      total=301707       N50=3302       medCov=10.1
+  k=33  count 0.3s  distinct=296,560 solid=295,371 cutoff=2 peak=22.0
+  k=33  graph 0.3s    built                  unitigs=198      total=301707       N50=3302       medCov=10.1
   k=33  deadends before cleaning: 198
     round 1  tips=25     bubbles=19    chimeras=0     isolated=0    lowdepth=0     deadends=173     unitigs=91       N50=6793
     round 2  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=173     unitigs=91       N50=6793
   k=33  [simplify_count_all] enabled=1 rounds=2 stoppedAtRho=0.455 hiddenStops=0
   k=33  [joindeadends] requested=31 effective=32 roundsSkipped=2 pairsFound=0 calls=0 joined=0
-  k=33  gap close: 0 bridged from 77 nominated end-pairs (0 overlaps tested), 0.1s
+  k=33  gap close: 0 bridged from 77 nominated end-pairs (0 overlaps tested), 0.0s
   k=33  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=77 nominated=70 tested=0 bridged=0 tips=173 walked=179 ambiguousKmers=6 strandRejects=400
   k=33  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=33  [hairpin_keep] enabled=1 kept=0 dropped=0
@@ -91,14 +94,14 @@
   k=55  [ladder-run] withhold shared=35 agree=0 duplicates=0 contra=0 straddle=5 unsure=1 other_copy=2 fragments=10 base_doubt=0 log_odds=0.01 contig_length=5147 at=3037 left=TATATAACTCAAGTTGACTGCTGAAGTAGTGCCTAGGTTTCGTTTTCCTGGCTTCCTCGA right=TTTAATTCTCGCCGAGGGGCCCAGTCATGCCGCGTCGACGCATTAACTCGACCAACATCT
   k=55  [ladder] runs=1 kept=0 acts=1
   k=55  [carrygate] enabled=1 mode=1 carriedKmers=292447 readAbsent=469 runs=35 runsTooLong=0 runsNoCompetitor=34 candidates=1 runsGated=1 kmersWithheld=19
-  k=55  count 1.7s  distinct=294,958 solid=293,669 cutoff=2 peak=9.0
-  k=55  graph 0.6s    built                  unitigs=179      total=303316       N50=3302       medCov=9.0
+  k=55  count 1.1s  distinct=294,958 solid=293,669 cutoff=2 peak=9.0
+  k=55  graph 0.4s    built                  unitigs=179      total=303316       N50=3302       medCov=9.0
   k=55  deadends before cleaning: 214
     round 1  tips=36     bubbles=5     chimeras=0     isolated=0    lowdepth=0     deadends=178     unitigs=92       N50=6793
     round 2  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=178     unitigs=92       N50=6793
   k=55  [simplify_count_all] enabled=1 rounds=2 stoppedAtRho=0.455 hiddenStops=0
   k=55  [joindeadends] requested=31 effective=54 roundsSkipped=2 pairsFound=0 calls=0 joined=0
-  k=55  gap close: 0 bridged from 82 nominated end-pairs (2 overlaps tested), 0.1s
+  k=55  gap close: 0 bridged from 82 nominated end-pairs (2 overlaps tested), 0.0s
   k=55  [gapclose] minInt=10 votes=2 oriented=0 competition=0 nominatorFix=1 voted=82 nominated=72 tested=2 bridged=0 tips=178 walked=182 ambiguousKmers=90 strandRejects=106
   k=55  [gapclose-stub] maxStub=3 minOverlap=25 bridged=0
   k=55  [hairpin_keep] enabled=1 kept=0 dropped=0
@@ -106,7 +109,7 @@
   k=77  carry weight raised to 4 (projected peak at final k=99 is 2.8 < 25.0)
   k=77  [weak_kmer] mode=1 cutoff=2 vacant=217 clean=161 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=5.07e-03 own_flank=0
   k=77  [carrygate] enabled=1 mode=1 carriedKmers=290583 readAbsent=2943 runs=220 runsTooLong=0 runsNoCompetitor=220 candidates=0 runsGated=0 kmersWithheld=0
-  k=77  count 0.5s  distinct=293,180 solid=291,673 cutoff=2 peak=18.0
+  k=77  count 0.6s  distinct=293,180 solid=291,673 cutoff=2 peak=18.0
   k=77  graph 0.4s    built                  unitigs=158      total=303681       N50=4499       medCov=7.9
   k=77  deadends before cleaning: 217
     round 1  tips=31     bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=186     unitigs=96       N50=6793
@@ -125,8 +128,8 @@
   k=87  [ladder-run] withhold shared=53 agree=0 duplicates=0 contra=0 straddle=4 unsure=1 other_copy=4 fragments=12 base_doubt=0 log_odds=0.00 contig_length=11777 at=9265 left=GTTTGTCTGCGATCCGACATTTGTAAAGTACAATCCTGATTTACACGTTCACTTCATTAC right=GTAATTTAAATACATGTATTATACTTCTTCAGACAGAATGCTAATCTAACGAGCAACCGG
   k=87  [ladder] runs=2 kept=0 acts=1
   k=87  [carrygate] enabled=1 mode=1 carriedKmers=289840 readAbsent=6272 runs=423 runsTooLong=0 runsNoCompetitor=421 candidates=2 runsGated=2 kmersWithheld=37
-  k=87  count 0.6s  distinct=292,377 solid=290,804 cutoff=2 peak=7.0
-  k=87  graph 0.4s    built                  unitigs=150      total=303667       N50=4577       medCov=7.4
+  k=87  count 0.4s  distinct=292,377 solid=290,804 cutoff=2 peak=7.0
+  k=87  graph 0.3s    built                  unitigs=150      total=303667       N50=4577       medCov=7.4
   k=87  deadends before cleaning: 213
     round 1  tips=28     bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=185     unitigs=94       N50=6793
     round 2  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=185     unitigs=94       N50=6793
@@ -143,8 +146,8 @@
   k=99  [ladder-run] withhold shared=91 agree=0 duplicates=0 contra=0 straddle=5 unsure=0 other_copy=2 fragments=13 base_doubt=0 log_odds=0.08 contig_length=12117 at=3025 left=GGTTTATCAAGTATACTTAGGTTCACTCTCGGATTCTTTCCGGTAGCTCCGTGCTCATGT right=TATGAGCTGTTCGACCGGGCTGTTTGAATGGGACATCCATTTCAATTCAGAAGGCGTAGC
   k=99  [ladder] runs=2 kept=0 acts=1
   k=99  [carrygate] enabled=1 mode=1 carriedKmers=288991 readAbsent=13895 runs=871 runsTooLong=0 runsNoCompetitor=869 candidates=2 runsGated=2 kmersWithheld=52
-  k=99  count 0.6s  distinct=291,288 solid=289,650 cutoff=2 peak=15.0
-  k=99  graph 0.5s    built                  unitigs=140      total=303318       N50=4653       medCov=6.7
+  k=99  count 0.4s  distinct=291,288 solid=289,650 cutoff=2 peak=15.0
+  k=99  graph 0.3s    built                  unitigs=140      total=303318       N50=4653       medCov=6.7
   k=99  deadends before cleaning: 220
     round 1  tips=20     bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=200     unitigs=100      N50=6582
     round 2  tips=0      bubbles=0     chimeras=0     isolated=0    lowdepth=0     deadends=200     unitigs=100      N50=6582
@@ -157,7 +160,7 @@
   k=99  simplify 0.0s    simplified             unitigs=99       total=298879       N50=6582       medCov=6.7
 [gap-posterior-pair] a=25 b=188 links=5 crossing=0 expected=6.8 overlap=5 weight=1.83 other_gaps=0.0146 rivals=0/0 contrary=1/1 away=0/0~1 p=0.64352 open tail=CGATACGGTAGGGTATACGACACGGTGGTAAATAACTATACCACCCCATAAAAAAATTGCTAACGTACGACTTTTGACTG head=GACTGAAATTGAACGGCTAAAAGTGTTAATTCCGCATTGTCGACTCGGGCAGGACGCGGTTGAGCCTCACTCTCTACCTG
 [gap-posterior-pair] a=74 b=104 links=6 crossing=1 expected=4.8 overlap=5 weight=11.3 other_gaps=0.000649 rivals=0/0 contrary=1/1 away=0/0~1 p=0.91865 open tail=CAATTACGAATGCCCGAGTCTGCTCGAGTGTCACGCCGCTTGCCTGGAAAAACACCCCCACGGGTCTACTTCTAGAGCAG head=AGCAGGGTCAGACGAGATGGAATTGGTTAGATATCTAGCAGACCTTCAAATTTCAACTGAGACTTACCGTCCTTTGCAGA
-[gap-posterior] mode=1 k=99 ends=198 interior=7713 false_links=12 false_places=1 structural=6.98e-03 reach=440 overlap_null=1.54e-04 linked_pairs=79 around=0 copies=0 arrays=0 away=0 depth_scales=4 depth_spread=0.020 passed=0 joined=0 0.1s
+[gap-posterior] mode=1 k=99 ends=198 interior=7713 false_links=12 false_places=1 structural=6.98e-03 reach=440 overlap_null=1.54e-04 linked_pairs=79 around=0 copies=0 arrays=0 away=0 depth_scales=4 depth_spread=0.020 passed=0 joined=0 0.0s
 [dropout-single-cal] mode=1 usable=1 reads=16000 mean_len=150.0 gap_max=30 eligible=16000 exposed=15081 chimeric_distant=0 chimeric_same=0 chimeric_flip=0 zone=35 same_bins=0,0,0,0,0,0,0,0 same_peak=0@0 flip_bins=0,0,0,0,0,0,0,0 flip_peak=0@0 indel_reads=0 detection=0.868 rate_distant_upper=0.000352 rate_same_peak_upper=0.000352 rate_flip_peak_upper=0.000352 dead_ends=152 window_mass=628 controls=865 control_gap=30 theta_control=0.396 multiplier_mean=1.116 multiplier_below_quarter=0.0208 control_false=0 control_pair_mass=1.023e+08 controls_crossed=840 ends_examined=152 ends_second_entry=0 ends_one_read=0 entry_groups=0 entry_stretch=567174 block=256 depth_sigma=0.000,0.000,0.070,0.000,0.000 depth_pairs=464,89,9,0,0 upper_level=0.99 loss_ratio=100
 [single-guard-cal] interior_pairs=0 stray=0 stray_at_an_end=0 fragment_lengths=7426
 [single-guard-cal] tandem_unit=1 other_length/reads by repeating bases: 8+:0/18 10+:0/9 12+:0/0 16+:0/0 24+:0/0
@@ -275,11 +278,11 @@
 [dropout-single-sum] mode=1 candidates=19 approved=5 contrary_reads=1 join=5 junction_mismatch=4 posterior=5 repeat_copy=3 tandem_length=1
 [single-guard-tips] bridges=44 unsupported_tips=0 bases=0
 [dropout-single-bridged] mode=1 approved=5 bridged=44
-[dropoutbridge] K=99 med=6.74 deadends=198 eligible=149 anchors=4440 anchors_dropped=120 reads_hit=586 pairs_nominated=25 ref_minreads=19 ref_dup=0 ref_modal=0 ref_consensus=3 ref_competing=0 ref_overlap=0 ref_lowcx=0 ref_self=0 bridged=47 overlap_bridged=3 bp_added=933 seconds=0.32 min_reads=2 nominations=33 ends_noanchor=3 merged=94 raw_gap_votes=61 masked_hits=691 rss_delta_mb=0.4 enabled=1
+[dropoutbridge] K=99 med=6.74 deadends=198 eligible=149 anchors=4440 anchors_dropped=120 reads_hit=586 pairs_nominated=25 ref_minreads=19 ref_dup=0 ref_modal=0 ref_consensus=3 ref_competing=0 ref_overlap=0 ref_lowcx=0 ref_self=0 bridged=47 overlap_bridged=3 bp_added=933 seconds=0.16 min_reads=2 nominations=33 ends_noanchor=3 merged=94 raw_gap_votes=61 masked_hits=691 rss_delta_mb=0.6 enabled=1
 [tipov] a=6:0 b=38:0 overlap=111 diff=1 sites=82:G>A len_a=1332 len_b=6836 cov_a=7.41 cov_b=6.62 abundanceP=0.7253 anchors_left=1 anchors_right=1 variant_columns=1 flankP=0.3153 spanning=8 one_sided=2 span_share=0.883 span_conc=999.0 pApart=8.07e-23 voters=14 off_span=2 shown=L:A:1,R:B:5,S:A:1,S:B:7 pileup=2/12/0 mates_disagree=0/0 error=0.00020 shape=20.00 controls=111 best=B pBase=0.9963 pTwoCopies=0.032015 verdict=open reason=two_copies_not_excluded
 [tipov] a=13:0 b=33:1 overlap=126 diff=1 sites=90:A>C len_a=2511 len_b=3163 cov_a=6.24 cov_b=6.67 abundanceP=0.8346 anchors_left=1 anchors_right=1 variant_columns=0 flankP=1.0000 spanning=6 one_sided=1 span_share=0.882 span_conc=999.0 pApart=9.21e-18 voters=7 off_span=0 shown=L:A:1,R:A:1,R:B:2,S:A:2,S:B:1 pileup=4/3/0 mates_disagree=0/0 error=0.00020 shape=20.00 controls=111 best=A pBase=0.6367 pTwoCopies=0.348509 verdict=open reason=two_copies_not_excluded
 [tipov] a=25:0 b=31:0 overlap=97 diff=1 sites=91:A>T len_a=15098 len_b=9092 cov_a=6.91 cov_b=7.00 abundanceP=0.9681 anchors_left=1 anchors_right=1 variant_columns=0 flankP=1.0000 spanning=7 one_sided=0 span_share=0.897 span_conc=999.0 pApart=9.76e-22 voters=8 off_span=1 shown=R:B:3,S:A:2,S:B:3 pileup=2/6/0 mates_disagree=0/0 error=0.00020 shape=20.00 controls=111 best=B pBase=0.9102 pTwoCopies=0.147002 verdict=open reason=two_copies_not_excluded
-[tipov-summary] mode=1 K=99 deadends=104 pairs=3 eligible=3 voters=29 controls=111 error=0.00020 column_error=0.00029 shape=20.00 reach=1000 anchors=237062 anchors_shared=178 spans=3197 span_lo=281 span_hi=422 chimera_upper=0.000894 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.19
+[tipov-summary] mode=1 K=99 deadends=104 pairs=3 eligible=3 voters=29 controls=111 error=0.00020 column_error=0.00029 shape=20.00 reach=1000 anchors=237062 anchors_shared=178 spans=3197 span_lo=281 span_hi=422 chimera_upper=0.000894 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.11
 [tips-control] decoys=0 spanning=0 one_sided=0 linked=0 library_chimera=0.000894 windows=111 windows_linked=22 leaving_upper=0.000651 repeat_share=0.0068 tandem_arrays=0 prior_apart=0.807 prior_tandem=0.108 qualities=0
 [last-joins-cal] mode=1 deadends=104 copy_whole=0 copy_broken=0 pairs=3 arrays=0 break_p=0.0343 prior_apart=0.245..0.245 decoys_linked=0 of=0 windows_linked=60 of=109
 [tips] a=6:0 b=38:0 overlap=111 diff=1 sites=82:G>A len_a=1332 len_b=6836 cov_a=7.41 cov_b=6.62 abundanceP=1.0000 variant_columns=1 flankP=0.3153 spanning=8 one_sided=2 span_share=0.958 direct=0 other_distance=0 shorter=0 longer_odds=6.83e-19 fragments=78 leaving=0 leavingP=1 pileup=2/12/0 best=A~0[2/12/0] pApart=1 pTandem=1 pVersions=1 pH0=1 verdict=open reason=no_calibration junction=CCTAGCCAGGTATCATAATCCAGTGGACCCCCACCGTTCGGGAATGTTCTTGGGATGTTG|TAGAGTTTAAACTGTCGGGTAGTCTCGGTGCTCCATAGACTTGATAGCATAGGATGTTAGTATTTACTCGGGACCTTCAGCCGCGGCTCGTCTCCCCTCCTGAGACAGGTT|GCCTGCCGTTTGGGATTTCTGCTAAGAATCCTCGCCCGTGTTGTTCGAACAGTACGACAA
@@ -288,7 +291,7 @@
 [last-joins] a=6:0 b=38:0 len_a=1332 len_b=6836 diff=1 spanning=8 one_sided=2 tips=no_calibration last=no_calibration pApart=1=0.245*4.09 pTandem=1=0.0343*29.1 pVersions=1 objections=1 pH0=1 adds=0
 [last-joins] a=13:0 b=33:1 len_a=2511 len_b=3163 diff=1 spanning=7 one_sided=0 tips=no_calibration last=no_calibration pApart=1=0.245*4.09 pTandem=1=0.0343*29.1 pVersions=1 objections=1 pH0=1 adds=0
 [last-joins] a=25:0 b=31:0 len_a=15098 len_b=9092 diff=1 spanning=7 one_sided=0 tips=no_calibration last=no_calibration pApart=1=0.245*4.09 pTandem=1=0.0343*29.1 pVersions=1 objections=1 pH0=1 adds=0
-[tips-summary] mode=1 K=99 deadends=104 pairs=3 eligible=3 voters=0 controls=111 error=0.00022 column_error=0.00029 shape=20.00 reach=1000 anchors=237062 anchors_shared=178 spans=3198 span_lo=281 span_hi=422 chimera_upper=0.000894 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.22
+[tips-summary] mode=1 K=99 deadends=104 pairs=3 eligible=3 voters=0 controls=111 error=0.00022 column_error=0.00029 shape=20.00 reach=1000 anchors=237062 anchors_shared=178 spans=3198 span_lo=281 span_hi=422 chimera_upper=0.000894 depth_sd=-1.000 decided=0 joined=0 bases_changed=0 merged=0 alpha=0.00990 seconds=0.17
 [core-wiring] mode=1 rounds=1 cores=0 loops=0 split=0 copies=0 merged=0 windows=0 rate=0.000 rho=0.00 eta=0.0000 max_insert=456 thin_paths=0 contrary=0 of 0 seconds=0.0
 [4/7] paired-end repeat resolution
 [resolver] run=1 theta=6.8305 repeatThreshold=10.9288 estimator=weighted legacyMedian=6.7869 population=52
@@ -339,7 +342,7 @@
 [endext] budget=250 min_body=461 ends_checked=30 ends_skipped_short_body=0 certified=0 flow=0.80 anchor_stops=0 flow_stops=0 no_revisit=0 revisit_stops=0 enabled=1
 [route-solver] mode=1 k=99 knots=0 asked=0 base_depth=6.8 pairs=0 sample=0 read=0.0s learn=0.0s solve=0.0s idle=no knot to ask about
 [route-solver-result] mode=1 k=99 exits=0 walks=0 engine_at_agreed_exits:
-      15 paths, 0 joins, 0.6s
+      15 paths, 0 joins, 0.5s
       14 scaffold joins spanning 1,367 gap bases
 [p2-r2] enabled=1 evaluated=1 fired=0 reason=0 pairs=8000 same_unitig=7874 inward=7874 outward=0 dovetail=0 same_strand=0 fr_observations=7874 outward_frac=0.0000 fr_fit=0.9842
 [om2-close] enabled=0 clusters=0 bridges=0 forced=0 pair_thread=0 tiebreak=0 open=0 budget_refused=0 hairpin_refused=0 fills_contig=0 fills_genome=0 alloc_pair=0 alloc_thread=0 alloc_prior=0 alloc_multiplicity=0 alloc_consensus=0 variant_sites=0 circles_tested=0 circles_closed=0 rotated=0 abstain_tangled=0 | junctions=0 wraps=0 anchored=0 unanchored=0 tiebreak_unverified=0 cyclic=0 double_use=0 no_walk=0 flank_mismatch=0 overlap=0 length_inconsistent=0 fill_bp_contig=0 fill_bp_genome=0 prior_noflip=0 budget_exhausted=0 circles_contig=0 circles_overlap=0 c1_attached=0 c1_refused=0 c1_gated=0 wraps_open=0 variant_rows=0 prior_loaded=0 dnaa_loaded=0 seconds=0.0
@@ -363,7 +366,7 @@
 [gapfill-check] mode=1 gap=4:1332+2 fill=16 trimmed=29 known=98 words=29 was=2 now=9 differ=1 damage=1.37e-03 deeper=2.34e-01 verdict=like_depth
 [gapfill-check] mode=1 gap=8:15683+1 fill=1 trimmed=0 known=98 words=6 was=2 now=3 differ=1 damage=2.55e-04 deeper=7.90e-01 verdict=like_depth
 [gapfill-check-result] mode=1 closures=2 changing=2 contradicting=0 error_rate=5.07e-03
-      2/14 gaps closed (0 ambiguous, 12 unspanned), 3 Ns -> 17 bases, 1.5s (thin=0 budget=0 seedgone=0 tgtgone=0 depth=10 floor=2.0)
+      2/14 gaps closed (0 ambiguous, 12 unspanned), 3 Ns -> 17 bases, 1.3s (thin=0 budget=0 seedgone=0 tgtgone=0 depth=10 floor=2.0)
 [gapfill-budget] strict=1 truncated=0 truncAccepted=0 truncRefused=0 capped=0 cappedAccepted=0 searches=14
 [gapfill-backoff] B=60 seedBelowFloor=0 targetBelowFloor=0 seedBackedOff=0 targetBackedOff=0 attempts=0 closedAfterBackoff=0 trimmedBp=29 cancelled=0
 [gapfill-inputn] enabled=1 provenance=1 reads_input_n=0 recruited_input_n=0 kmers_skipped_input_n=0
@@ -385,7 +388,7 @@
 [thin-organism] certain=0 main_depth=6.8 main_bases=297091 thin_records=0 thin_bases=0 thin_depth=0.0 thin_parts=0
 [7/7] writing output
 [outputs] stale_removed=0
-[copy-bases] pairs=8000 insert=254-435 depth=8 shape=50.0 unique=0.839 two_letter_columns=3 stands=0 open=3 clash=0 refuted=0 changed=0 seconds=0.3
+[copy-bases] pairs=8000 insert=254-435 depth=8 shape=50.0 unique=0.839 two_letter_columns=3 stands=0 open=3 clash=0 refuted=0 changed=0 seconds=0.2
 [base-certainty] mode=1 pairs=8000 reads_placed=15952 by_mate=0 ambiguous=0 insert=269-431 columns=296464 judged=17175 unseen=0 learned=2205325 error_q10=0.1 error_q20=0.01 error_q30=0.001 error_q36=0.000251 molecule=9.52e-06 weak_site=0.01 strand_site=8.1e-06 second=9.23e-06 contested=11 contested_wrong=0.00119 masked=0 doubtful=0 mixed=0 foreign=0 expected_wrong_left=0.00 seconds=0.3
 [splitpost] enabled=1 pieces=27 multi_piece_scaffolds=9 dropped_short=0 dropped_short_bp=0 dropped_dup=0 dropped_dup_bp=0 circular_tags_dropped=0 cov_relabelled=21 cov_fallback=0
 [boundarytrim] enabled=1 trims=0 bp_trimmed=0 boundary_bp_kept=0 equal_len_flips=0 skipped_short=0
@@ -402,44 +405,109 @@
 [end-solver] join x=24- y=23- lengths=3163,2511 gap=-126 cut=91,36 text=N p=0.996003 why=no way in the graph: bridge; 7 molecules stand on both (share 1.00), 0 reads across, same text 200; halves: same 12, other partner 0, other length 0
 [end-solver] join x=8- y=7- lengths=24093,6545 gap=111 cut=0,0 text=NCCCAGACGATAACGTAATCTGCTTAGTCGCTGAAGGCAGAATTGATTGCGCTTGGGTCATGTCCAGAGGAAGATATTAATCAAGCTGGNGAGCTCATCCAATGTTTGACG p=0.996003 why=no way in the graph: bridge; 2 molecules stand on both (share 1.00), 0 reads across, same text 68; halves: same 2, other partner 0, other length 0
 [end-solver] link x=3+ y=15- lengths=32181,12525 distance=31 spread=16 p=0.987030 why=no way in the graph: link; 2 molecules stand on both (share 1.00), 0 reads across, same text 0; halves: same 4, other partner 0, other length 0
-[end-solver] mode=1 contigs=27 joins=6 links=3 open=36 seconds=0.4
-[copy-bases] pairs=8000 insert=254-435 depth=8 shape=50.0 unique=0.860 two_letter_columns=2 stands=0 open=2 clash=0 refuted=0 changed=0 seconds=0.3
+[end-solver] mode=1 contigs=27 joins=6 links=3 open=36 seconds=0.3
+[copy-bases] pairs=8000 insert=254-435 depth=8 shape=50.0 unique=0.860 two_letter_columns=2 stands=0 open=2 clash=0 refuted=0 changed=0 seconds=0.2
 [one-place] base_check rounds=1 usual_doubt=4.26e-05 near=435 refused=0 sites=0 written_n=0
-[end-solver] written joins=6 links=3 refused=0; one_place says the same=1 goes on behind=0 contradicts=0; too short for two joins=0; letters of other copies=0; seconds asked=0.2 written=0.5
+[end-solver] written joins=6 links=3 refused=0; one_place says the same=1 goes on behind=0 contradicts=0; too short for two joins=0; letters of other copies=0; seconds asked=0.2 written=0.4
 [one-place] open x=5+ y=6+ lengths=2521,4789 gap=58 road=read reads=1 pairs=2 expected=7.4 contrary=0 dead_ends=0 unsure=0 odds=8.65 length_odds=1e+300 words=85/88 copy_versions=0 copy_odds=999.0 why=odds
 [one-place] open x=23+ y=24+ lengths=2511,3163 gap=-126 road=overlap reads=0 pairs=7 expected=5.5 contrary=0 dead_ends=1 unsure=0 odds=6.79e+11 length_odds=1e+300 words=0/0 copy_versions=0 copy_odds=999.0 why=said by the solver for ends
 [one-place] library molecules=8000 inside=7909 insert=349 reach=435 depth=7.7 false_read=6.99e-04 false_pair=6.99e-04 pile_up=0.500 contrary=0.0031 dead_ends=54 of 54 seen=0.09 twin=65/87 two_ways=0.167 shape=50.0 thin=1.00 foreign_contigs=0
-[one-place] mode=1 contigs=27 candidates=2 proven=0 only_neighbour_proven=1 written=6 links=1 links_left=2 joined_contigs=6 left_open_circles=0 gaps_closed=6 gaps_cut=0 with_walk=0 seconds=0.7
+[one-place] mode=1 contigs=27 candidates=2 proven=0 only_neighbour_proven=1 written=6 links=1 links_left=2 joined_contigs=6 left_open_circles=0 gaps_closed=6 gaps_cut=0 with_walk=0 seconds=0.6
+[late] the contigs before the late steps are in out/thin/run_gs0.3/contigs.first_layer.fasta until these are done
+[mosaic] mode=1 contigs=21 pairs=8000 insert=349 reach=429 strange=1.08e-03 asked=3 places=0 opened=0 rewritten=0 letters=0 left=0 seconds=0.1
+[mosaic] joins=9 refused=0
+[mosaic] links=6 refused=0
+[second-layer] learned words_that_stand_twice_within_a_molecule 10:0.00041 12:7.3e-05 14:3.9e-14 17:6.1e-16 20:9.5e-18 25:9.3e-21 30:9.1e-24 40:8.7e-30 64:3.1e-44; repeated_stretches_within_a_molecule 10:91 12:11 14:0 17:0 20:0 30:0 64:0 150:0; a_letter_too_many_or_too_few_per_letter 1:7.2e-06 2:7.2e-06 3:7.2e-06 4:7.2e-06
+[second-layer] odds learned miscounted_runs 3:0.00014 4:0.00067 5:0.0024 6:0.014 7:0.031 8:0.1 9:0.5 10:0.5 11:0.5 12:0.5
+[second-layer] odds library reach=427 strays=0.000229 genome=299316 word_weight=2048 tandem=0.000339
+[second-layer] odds learned round=1 kind=joins dead_ends=80 pairs=27 copied_ends=0.00848 spoilt_reads=0.00145 tied_ends=0.585 letters_only=0.061 open_letters=10693 longest_overlap=16
+[second-layer] odds learned round=2 kind=joins dead_ends=44 pairs=8 copied_ends=0.0189 spoilt_reads=0.00275 tied_ends=0.326 letters_only=0.0217 open_letters=4937 longest_overlap=15
+[second-layer] odds learned round=3 kind=links dead_ends=44 pairs=8 copied_ends=0.0189 spoilt_reads=0.00275 tied_ends=0.326 letters_only=0.0217 open_letters=4937 longest_overlap=15
+[second-layer] odds learned round=4 kind=links dead_ends=30 pairs=1 copied_ends=0.0401 spoilt_reads=0.00639 tied_ends=0.0312 letters_only=0.0312 open_letters=3411 longest_overlap=15
+[second-layer] trial learned library reach=427 read=150 pairs_per_base=0.02673 false_pairs=0 per_place=3.02e-12 depth=8.0 dirt=8.42 median_gap=32
+[second-layer] trial learned trial rounds=5 pieces=1793 cuts=1593 crossing_hidden=6134 thinned=5321 right=555 wrong=12 false_evidence=14 of 3070 ends other=1
+[second-layer] trial learned trial widths_called_sure=197 wrong=1 letters_written=8432 wrong=13
+[second-layer] trial learned open_ends=80 nothing_seen=30 joins_seen=25 false_ones_expected=0.13 foreign_tails=0.0139
+[second-layer] trial learned signs_of_false_evidence dirt=0.00 twin=0.57 region_dirt=0.37 region_twin=0.36 depth=0.00 short=0.99 misfit=0.00 indirect=0.00 weak=0.00 letters_only=0.00
+[second-layer] trial learned signs_of_a_wrong_order dirt=0.00 twin=0.00 region_dirt=0.00 region_twin=0.00 depth=0.05 short=0.17 misfit=0.00 indirect=0.67 weak=0.00 letters_only=0.00
+[second-layer] trial learned open_ends_without_a_neighbour dirt=0.00 twin=0.00 region_dirt=-0.38 region_twin=0.57 depth=0.36 short=1.47 misfit=0.00 indirect=0.00 weak=0.00 letters_only=0.00
+[second-layer] trial sum places=25 sure=23 surest_is_wrong_with=0.0028 allowed=0.0099
+[second-layer] local learned molecules=4368 median=349 reach=427 error=0.004651 stray=0.000126 (0 of 7918) places=598632 telling=13 ends=80 copies=0.00588,0.02 contig_error=6.7e-05 depth=8.0 scatter=0.29,0.15 several_short=0.05,0.05,0.00254 several_long=0.05,0.05,0.00228 several_ends=0.000649
+[second-layer] place a=1:R b=2:L by=odds+trial+local gap=91 cut=0,0 p=0.99999 weakest=40.7 p_distance=7.3e-06 other=375 row=5.5e-09 slip=9.9e-07 jumps=0 pairs=2 molecules=4 hanging=4 foreign=0 turned=0 agreed=CTCGCAATGTCATGGCGTATATCGGGGGCGACAAAGCGTCATGCAACGCATTGAAACCACTGCGGAATTTGACTTATCGTATCGTGGATAN text=CTCGCAATGTCATGGCGTATATCGGGGGCGACAAAGCGTCATGCAACGCATTGAAACCACTGCGGAATTTGACTTATCGTATCGTGGATAN -> joined
+[second-layer] place a=5:L b=24:R by=odds+trial+local gap=19 cut=0,0 p=0.99983 weakest=67.5 p_distance=0.00017 other=60 row=2.4e-09 slip=0.00015 jumps=0 pairs=2 molecules=4 hanging=2 foreign=0 turned=0 agreed=AAGGATAGATGGGGAGTGN text=AAGGATAGATGGGGAGTGN -> joined
+[second-layer] place a=5:R b=6:L by=odds+trial+local gap=58 cut=0,0 p=0.99580 weakest=26.8 p_distance=0.0026 other=349 row=1.6e-09 slip=0.0026 jumps=0 pairs=3 molecules=2 hanging=2 foreign=0 turned=0 agreed=TGGGGCCTACGCACTCCGATCAGGGGGCACATTCCCGGGGTCATCGTTCTATCGTCGC text=TGGGGCCTACGCACTCCGATCAGGGGGCACATTCCCGGGGTCATCGTTCTATCGTCGC -> joined
+[second-layer] place a=7:R b=8:L by=odds+trial+local gap=36 cut=0,0 p=0.99982 weakest=19.2 p_distance=6.6e-06 other=356 row=2.3e-15 slip=3.2e-07 jumps=0 pairs=4 molecules=4 hanging=4 foreign=0 turned=0 agreed=GGGTTGCAGCAACCGGAAGTGGTTAACTCGTCACAN text=GGGTTGCAGCAACCGGAAGTGGTTAACTCGTCACAN -> joined
+[second-layer] place a=11:L b=22:L by=odds+trial+local gap=-1 cut=0,1 p=0.99999 weakest=29.1 p_distance=6.3e-06 other=31 row=4e-09 slip=2.2e-10 jumps=0 pairs=5 molecules=0 hanging=4 foreign=0 turned=0 agreed=- text=- -> joined
+[second-layer] place a=10:L b=9:R by=odds+trial+local gap=37 cut=0,0 p=0.99979 weakest=36.8 p_distance=0.00021 other=33 row=4.2e-08 slip=0.00019 jumps=0 pairs=1 molecules=3 hanging=3 foreign=0 turned=0 agreed=GACCAGCTTGGGTCCCTCTAGTCTGACTGATGTGACG text=GACCAGCTTGGGTCCCTCTAGTCTGACTGATGTGACG -> joined
+[second-layer] place a=13:R b=34:L by=odds+trial+local gap=48 cut=0,0 p=0.99877 weakest=9.9 p_distance=0.0012 other=6 row=1.5e-10 slip=0.0012 jumps=0 pairs=2 molecules=4 hanging=4 foreign=0 turned=0 agreed=GGTTGTGCGTACAGTTTGCAGCGCCCGCCTGAAAGATTTGGCAGAGAA text=GGTTGTGCGTACAGTTTGCAGCGCCCGCCTGAAAGATTTGGCAGAGAA -> joined
+[second-layer] place a=14:L b=34:R by=odds+trial+local gap=29 cut=0,0 p=0.99989 weakest=30.8 p_distance=0.00011 other=53 row=1.8e-09 slip=8.2e-05 jumps=0 pairs=2 molecules=2 hanging=2 foreign=0 turned=0 agreed=AATTGGACGCTACCGGGATGACGTCACGC text=AATTGGACGCTACCGGGATGACGTCACGC -> joined
+[second-layer] place a=3:R b=4:L by=odds+trial+local gap=81 cut=0,0 p=0.99851 weakest=49.7 p_distance=0.0015 other=415 row=1.7e-11 slip=0.0015 jumps=0 pairs=2 molecules=4 hanging=3 foreign=0 turned=0 agreed=NCTGAGAACTCGGATAAACGTCCCTCACAGCCTTCCTGCCCCGTCTTGGCCCAGATGCAACGTCCCGGATGCTAACATGGT text=NCTGAGAACTCGGATAAACGTCCCTCACAGCCTTCCTGCCCCGTCTTGGCCCAGATGCAACGTCCCGGATGCTAACATGGT -> joined
+[second-layer] place a=15:L b=25:R by=odds+trial+local gap=7 cut=0,0 p=0.99952 weakest=33.8 p_distance=0.00048 other=36 row=9.7e-11 slip=0.00043 jumps=0 pairs=5 molecules=2 hanging=1 foreign=0 turned=0 agreed=CAGCCGC text=CAGCCGC -> joined
+[second-layer] place a=15:R b=26:R by=odds+trial+local gap=95 cut=0,0 p=0.99851 weakest=31.8 p_distance=0.0015 other=52 row=1.6e-08 slip=0.0015 jumps=0 pairs=3 molecules=3 hanging=3 foreign=0 turned=0 agreed=NAGATCCATTGTGGCACTTTCTCCAGTTCGGACGCTTGCTTATGCTGGCGTGCCACTCTGGCATCTTNNGGGAGTCAGTTCAAAGGTAGGATATN text=NAGATCCATTGTGGCACTTTCTCCAGTTCGGACGCTTGCTTATGCTGGCGTGCCACTCTGGCATCTTNNGGGAGTCAGTTCAAAGGTAGGATATN -> joined
+[second-layer] place a=16:R b=26:L by=odds+trial+local gap=31 cut=0,0 p=0.99857 weakest=57.9 p_distance=0.0014 other=69 row=3.9e-10 slip=0.0014 jumps=0 pairs=2 molecules=2 hanging=2 foreign=0 turned=0 agreed=GAGCCTGCAGTGAGCGTTCGACCGGAGTGGT text=GAGCCTGCAGTGAGCGTTCGACCGGAGTGGT -> joined
+[second-layer] place a=17:R b=28:L by=odds+trial+local gap=14 cut=0,0 p=0.99999 weakest=56.8 p_distance=1.3e-05 other=346 row=2.3e-15 slip=4.4e-09 jumps=0 pairs=3 molecules=3 hanging=3 foreign=0 turned=0 agreed=NGCCGCAAAAACAC text=NGCCGCAAAAACAC -> joined
+[second-layer] place a=18:L b=27:R by=odds+trial+local gap=29 cut=0,0 p=0.99993 weakest=30.4 p_distance=1.3e-05 other=367 row=6.5e-09 slip=5.6e-09 jumps=0 pairs=3 molecules=4 hanging=3 foreign=0 turned=0 agreed=ACTCATTCAGTAGGAACGGGTGTTCGCCG text=ACTCATTCAGTAGGAACGGGTGTTCGCCG -> joined
+[second-layer] place a=6:R b=19:L by=odds+trial+local gap=158 cut=0,0 p=0.99998 weakest=68.8 p_distance=2.2e-05 other=402 row=9.2e-06 slip=3e-08 jumps=0 pairs=2 molecules=4 hanging=3 foreign=0 turned=0 agreed=GATAGTACTGGCGCCTGCTACGGTGGTCTTGCAATTCTTGTGGCTATTCTCCGAAGCATTGAGCGGAACGTACGAGGGTGCGCTTCCCTTGAATAACAACGCATGAGCCTAAACCAGCATGAACTCTGAACTTGCCCGATTAACGCGATGCGCGCNTA text=GATAGTACTGGCGCCTGCTACGGTGGTCTTGCAATTCTTGTGGCTATTCTCCGAAGCATTGAGCGGAACGTACGAGGGNGCGCTTCCCTTGAATAACAACGCATGAGCCTAAACCAGCATGAACTCTGAACTTGCCCGATTAACGCGATGCGCGCNTA -> joined
+[second-layer] place a=19:R b=27:L by=odds+trial+local gap=39 cut=0,0 p=0.99996 weakest=24.8 p_distance=1.3e-05 other=48 row=2.6e-07 slip=1.2e-08 jumps=0 pairs=2 molecules=3 hanging=3 foreign=0 turned=0 agreed=NCGACTATATGATTTACCTATTAAACGGGCGGTACTCGC text=NCGACTATATGATTTACCTATTAAACGGGCGGTACTCGC -> joined
+[second-layer] place a=2:R b=3:L by=odds+trial+local gap=21 spread=13 p=0.99681 -> linked
+[second-layer] place a=11:R b=12:L by=odds+trial+local gap=11 spread=5 p=0.99595 -> linked
+[second-layer] place a=4:R b=23:R by=odds+trial+local gap=3 spread=6 p=0.99450 -> linked
+[second-layer] place a=8:R b=24:L by=odds+trial gap=30 spread=16 p=0.99493 -> linked
+[second-layer] place a=20:L b=23:L by=odds+trial+local gap=63 spread=22 p=0.99564 -> linked
+[second-layer] place a=20:R b=25:L by=odds+trial+local gap=31 spread=11 p=0.99513 -> linked
+[second-layer] place a=21:R b=28:R by=odds+trial gap=47 spread=13 p=0.99437 -> linked
+[second-layer] sum joins=16 links=7 agreed=16 doubted=0 named odds=18+7 trial=16+7 local=17+5
+[second-layer] place a=13:R b=14:L pieces=1 gap=210 p=0.99866 weakest=9.9 p_distance=0.0013 other=9 row=4.8e-09 slip=0.0013 jumps=0 pairs=2 molecules=6 hanging=3 foreign=0 turned=0 -> joined
+[second-layer] place a=15:R b=16:R pieces=1 gap=296 p=0.99708 weakest=31.8 p_distance=0.0029 other=52 row=3.4e-06 slip=0.0029 jumps=0 pairs=3 molecules=6 hanging=4 foreign=0 turned=0 -> joined
+[second-layer] place a=18:L b=19:R pieces=1 gap=229 p=0.99989 weakest=24.8 p_distance=9.2e-06 other=74 row=6e-06 slip=3.3e-08 jumps=0 pairs=2 molecules=7 hanging=5 foreign=0 turned=0 -> joined
+[second-layer] joined a=1R b=2L gap=91 cut=0,0 text=CTCGCAATGTCATGGCGTATATCGGGGGCGACAAAGCGTCATGCAACGCATTGAAACCACTGCGGAATTTGACTTATCGTATCGTGGATAN p=0.999993
+[second-layer] joined a=3R b=4L gap=81 cut=0,0 text=NCTGAGAACTCGGATAAACGTCCCTCACAGCCTTCCTGCCCCGTCTTGGCCCAGATGCAACGTCCCGGATGCTAACATGGT p=0.998511
+[second-layer] joined a=5R b=6L gap=58 cut=0,0 text=TGGGGCCTACGCACTCCGATCAGGGGGCACATTCCCGGGGTCATCGTTCTATCGTCGC p=0.995799
+[second-layer] joined a=6R b=19L gap=158 cut=0,0 text=GATAGTACTGGCGCCTGCTACGGTGGTCTTGCAATTCTTGTGGCTATTCTCCGAAGCATTGAGCGGAACGTACGAGGGNGCGCTTCCCTTGAATAACAACGCATGAGCCTAAACCAGCATGAACTCTGAACTTGCCCGATTAACGCGATGCGCGCNTA p=0.999978
+[second-layer] joined a=7R b=8L gap=36 cut=0,0 text=GGGTTGCAGCAACCGGAAGTGGTTAACTCGTCACAN p=0.999820
+[second-layer] joined a=9R b=10L gap=37 cut=0,0 text=CGTCACATCAGTCAGACTAGAGGGACCCAAGCTGGTC p=0.999793
+[second-layer] joined a=13R b=14L gap=210 cut=0,0 text=GGTTGTGCGTACAGTTTGCAGCGCCCGCCTGAAAGATTTGGCAGAGAAGGCTCGCGCAGAACGGCTTCGTTTCTATGGCTAATGTGCTATCGGCCAGGCCAAATGTTGGATAGATGGAAGACTTGGTGGCTCCGTGTCCAGTTAGTTACTATGATACCAGTTGTTTTTGAGAAGGGAAAATGCGTGACGTCATCCCGGTAGCGTCCAATT p=0.998661
+[second-layer] joined a=15R b=16R gap=296 cut=0,0 text=NAGATCCATTGTGGCACTTTCTCCAGTTCGGACGCTTGCTTATGCTGGCGTGCCACTCTGGCATCTTNNGGGAGTCAGTTCAAAGGTAGGATATNCGTACTGATATTAACAAGCAGGCCGTGACATAACGCCCTCCGAGAAATGGTTACGTTAAAGATACGATGGACGCCTGGTGGACTCTAGGGGATATCGGACCGACTGCTGACAAGCAGTATCCCCCTGAGCGGCGGGCCGTACCGAAGTTCGAACATGTTCGGCAACAGACACCACTCCGGTCGAACGCTCACTGCAGGCTC p=0.997080
+[second-layer] joined a=18L b=19R gap=229 cut=0,0 text=ACTCATTCAGTAGGAACGGGTGTTCGCCGGGAAATCCCACCGTCGAGCTCCAGACAGCGACAACCTTATGAAGCTATACCCTAGGTAAGTTGCACAGTTGAGCTGGCTAATGTTGAAAGCAAAGCCGAGTGTACTCTAAGGAAAAGCCCCCCCTGGATACTTAGGTCGAATGGTTCTGCGTCCTGTGCTCGCGAGTACCGCCCGTTTAATAGGTAAATCATATAGTCGN p=0.999893
+[second-layer] linked a=2R b=3L gap=21 spread=13 p=0.996810
+[second-layer] linked a=4R b=20L gap=249 spread=23 p=0.990165
+[second-layer] linked a=5L b=8R gap=224 spread=16 p=0.994753
+[second-layer] linked a=11R b=12L gap=11 spread=5 p=0.995946
+[second-layer] linked a=15L b=20R gap=212 spread=11 p=0.994649
+[second-layer] linked a=17R b=21R gap=221 spread=13 p=0.994361
+[second-layer] mode=1 contigs=21 short_pieces=19 joins=9 links=6 through_short_pieces=7 stopped_in_one=1 left_out=0 joined_contigs=7 letters=1196 open_letters=10 of_one_molecule=137 not_borne_out=0 unseen=0 scaffold_gaps closed=5 renewed=2 given_up=0 seconds asked=2.0 written=0.3
+[ring-proof] mode=1 claims=0 taken_back=0
       out/thin/run_gs0.3/scaffolds.fasta
 [dropout-single-mark] junctions=44 located=44 not_located=0 ambiguous=0 tolerated=0 inserted_bases=898 lowercased=195 flank_lowercased=2
 [single-guard-mark] tip_lowercased=23
-[base-certainty] written_n=16 table_rows=16
-[short-pieces] considered=23 written=19 bases=2706
-      out/thin/run_gs0.3/contigs.fasta  (21 contigs, split at 400 gap bases; scaffolded form in scaffolds.fasta)
+[base-certainty] written_n=26 table_rows=163
+[short-pieces] considered=16 written=16 bases=2242
+      out/thin/run_gs0.3/contigs.fasta  (12 contigs, split at 938 gap bases; scaffolded form in scaffolds.fasta)
       out/thin/run_gs0.3/scaffolds.agp
       out/thin/run_gs0.3/assembly_graph.gfa  (52 segments, 0 links)
-[agpgfa] enabled=1 W=21 W_partner=0 W_unlisted=0 N_paired=7 N_unspecified=0 P_emitted=14 P_dropped=0
+[agpgfa] enabled=1 W=12 W_partner=0 W_unlisted=0 N_paired=6 N_unspecified=0 P_emitted=5 P_dropped=0
 [om2-out] enabled=0 records=0 chr_records=0 circular=0 rotated=0 genome_only_joins=0 fills=0 allocated_bp=0 agp_evidence_gaps=0 detect_score=NA detect_second=NA seams=0 unrecorded=0 ambiguous=0 scaffold_splits=0 broken=0 variant_rows=0 agp_evidence=0 owned_by_c1=0 overlap_trimmed=0 reversed=0
 [om2-clonal] enabled=0 ran=0 skip=- k=0 d_near=NA group=- records=0 candidates=0 ends_placed=0 proposals=0 mutual=0 refused_pairs=0 refused_graph=0 refused_size=0 refused_c1=0 cycle_cut=0 joins=0 joins_positional=0 joins_layout=0 joins_non_positional=0 no_fill=0 sized_graph=0 sized_nr=0 contra_checked=0 contra_broken=0 contra_kept_proven=0 chains=0 records_out=0 nrp=0 plasmid_tracks=0 plasmid_candidates=0 plasmid_mutual=0 plasmid_joins=0 refused_depth=0 annotated=0 confident=0 supported=0 provisional=0 gap_claims=0 ms=0 overlap_joins=0 overlap_c1_conflict=0 vouched=0 bracket_would=0 bracket_joins=0 merged=0 size_checked=0 size_agree=0 resized=0 walksize_checked=0 walksize_resized=0 walksize_links=0 kc2_checked=0 kc2_nofill=0 kc2_links=0 conf_capped=0 discord_events=0 discord=0 cap_walk_c1=0 unverified_broken=0 strict=0 strict_nr0=0 strict_checked=0 strict_broken=0 strict_refused=0 strict_periodic=0 strict_no_relative=0
-[p2-ends] enabled=1 lowercase=1 records=21 ends=42 tip_ends=0 tip_bases=0 lowercased_bases=0 unique=6 branching=0 repeat_only=0 none=36 na=0
-[p2-sqa] enabled=1 ran=1 completeness=0.99588 qv_read0=43.60 missing_gt10x_bp=0 missing_3_10x_bp=0 spike_solid=0 alarm=0
-[p2-prov] enabled=1 files=4 bytes=10995260
+[p2-ends] enabled=1 lowercase=1 records=12 ends=24 tip_ends=0 tip_bases=0 lowercased_bases=0 unique=2 branching=0 repeat_only=0 none=22 na=0
+[p2-sqa] enabled=1 ran=1 completeness=0.99637 qv_read0=42.55 missing_gt10x_bp=0 missing_3_10x_bp=0 spike_solid=0 alarm=0
+[p2-prov] enabled=1 files=4 bytes=12558500
 [p2-detect] enabled=1 ran=1 best=kpneumoniae best_score=0.0000 second=abaumannii second_score=0.0000 call=- mixture=0 model_applied=0
 [p2-readpass] enabled=1 files=2 reads=16000 bases=2400000
+[graph-view] status=embedded data_bytes=1836 bytes=175858 seconds=0.02
       out/thin/run_gs0.3/report.json
       out/thin/run_gs0.3/report.html
 
-  scaffolds    14
-  total length 297,010 bp
-  largest      97,200 bp
-  N50          34,893 bp    N90 8,587 bp    L50 3
-  GC           49.97%
-  -- as written to contigs.fasta (split at every N-run: 7 gaps; terminal overlaps trimmed):
-  contigs      21
-  total length 296,610 bp    (the rest is N)
-  largest      41,121 bp
-  N50          25,272 bp
+  scaffolds    6
+  total length 298,744 bp
+  largest      116,269 bp
+  N50          81,049 bp    N90 28,578 bp    L50 2
+  GC           49.98%
+  -- as written to contigs.fasta (split at every N-run: 6 gaps; terminal overlaps trimmed):
+  contigs      12
+  total length 297,806 bp    (the rest is N)
+  largest      76,547 bp
+  N50          34,901 bp
   k-mer depth  6.8x (k=99)
   read depth   8.0x (measured by mapping reads back)
-  scaffold gaps 7 joins spanning 400 N bases
-  elapsed      13.9s   peak memory 199.78 MB
+  scaffold gaps 6 joins spanning 938 N bases
+  elapsed      12.9s   peak memory 277.75 MB

@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/same_file/same_1.fq.gz + fixtures/same_file/../same_file/same_1.fq.gz
+TesserACT 1.9.2 preflight: fixtures/same_file/same_1.fq.gz + fixtures/same_file/../same_file/same_1.fq.gz
   OK     gzip                   'same_1.fq.gz' is complete
   OK     gzip                   'same_1.fq.gz' is complete
   FAIL   pairing                -1 and -2 are the same file

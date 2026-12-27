@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/qual_space/qsp_1.fq.gz + fixtures/qual_space/qsp_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/qual_space/qsp_1.fq.gz + fixtures/qual_space/qsp_2.fq.gz
   OK     gzip                   'qsp_1.fq.gz' is complete
   OK     gzip                   'qsp_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

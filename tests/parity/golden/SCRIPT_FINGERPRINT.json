@@ -1,5 +1,5 @@
 {
- "lines": 685,
+ "lines": 683,
  "literals": {
   "adapter": [
    "AGATCGGAAGAGC"
@@ -21,11 +21,13 @@
    "file",
    "format",
    "graph figure",
+   "graph picture",
    "gzip",
    "ledger",
    "library",
    "map-back",
    "memory",
+   "one place",
    "organism",
    "pairing",
    "poly-G",
@@ -33,6 +35,7 @@
    "read length",
    "report.json",
    "scaffolds.fasta",
+   "second layer",
    "second organism",
    "self-check",
    "size",
@@ -47,7 +50,6 @@
    "SUMMARY.txt",
    "assembly.log",
    "assembly_stats.tsv",
-   "bin",
    "contigs.fasta",
    "decisions.tsv",
    "decisions.tsv.gz",
@@ -196,7 +198,6 @@
    "[ \"$maxlen\" -ge 240 ]",
    "[ \"$mem_kb\" -ge 4194304 ]",
    "[ \"$mism\" -eq 0 ]",
-   "[ \"$nv\" -ge 18 ]",
    "[ \"$qok\" -eq 1 ]",
    "[ \"$rc\" -eq 0 ]",
    "[ \"$rc_v\" -eq 0 ]",
@@ -213,18 +214,18 @@
  },
  "sections": {
   "arguments": "41237edab6549e8f3469b3ce126cfb94c450a3c30bd6e39e839d07abec9e9bab",
-  "assembly": "2edcddad11c762bc3ab84d26d8490998faa022a230aca6ba5f234ee0d2935550",
-  "head": "c06ae5a04911d4f2af4916a19ff72dca48771f778e2b32edfaa650914439dca1",
-  "postflight": "9864ecde06b09beb0799ebc6e1497f93e34ff92bea88aa74ced9cfcb8d09602f",
+  "assembly": "c4c137a2128012f3b9de25dc8df33439ff00bcdfab04ad41414dfec15480e483",
+  "head": "15c8a4a2dd27ee06818bc1298f601b3dba83168fd90f020a9e176399d19df622",
+  "postflight": "841cf8f690b69771927a3cf74a5ab31fe3bbd674fdfc6ea02c2dfb2b74964e28",
   "preflight": "afb2120702d527fb49fd030278c17c82b3bcd07f04716ceb34a839e1e1446f2d"
  },
  "sections_code_only": {
   "arguments": "1b0c0569bb2b301f748715a103cda5939f6f37a930f5874628ddf326b408688e",
-  "assembly": "9709f0ffa1ddf07e7f001bb1f11a391ac7a47553c05d6130fd7ee82a28058c6e",
-  "head": "b9b9f5c5450c12c91826d65e0b9522c64d7aeafd4a29cb15b370c40734f19810",
-  "postflight": "940a38ec10f5e35d6d50cfca19069f952ebe422851556fff90fb0be2664aa690",
+  "assembly": "840a55e6afa5b9d2501b003981a907391882086d95933ff9aefd19aa68e12d6b",
+  "head": "c2b7fe354374da5492a4d2eee33371fa2511f735aa098767123ef42de38244b8",
+  "postflight": "f8771d686ba978df0b3e6e6eea6693f22345e351e8203baf457ca9b83b272c18",
   "preflight": "0f487e04b782899bec475c6aecee2887b814e285578d05fd1b0df1e4a5445a56"
  },
- "sha256": "e7071997a164a276791bdecbf9d5d900e40cf2c64e21f5e73855fbb61d610dea",
- "version": "1.9.1b1"
+ "sha256": "23d2100dff43d575f6b03b6986c3228fea323f093386db89a9aa12480f244278",
+ "version": "1.9.2"
 }

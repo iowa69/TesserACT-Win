@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/mate_order/order_1.fq.gz + fixtures/mate_order/order_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/mate_order/order_1.fq.gz + fixtures/mate_order/order_2.fq.gz
   OK     gzip                   'order_1.fq.gz' is complete
   OK     gzip                   'order_2.fq.gz' is complete
   OK     format                 20000 read pairs, every record well-formed

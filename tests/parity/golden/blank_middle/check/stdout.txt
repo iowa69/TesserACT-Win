@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/blank_middle/blankmid_1.fq + fixtures/blank_middle/blankmid_2.fq
+TesserACT 1.9.2 preflight: fixtures/blank_middle/blankmid_1.fq + fixtures/blank_middle/blankmid_2.fq
   FAIL   format                 1000 malformed records (first at pair 1001); is this FASTQ?
   FAIL   pairing                the -2 file has 1 fewer reads than the -1 file (truncated, or not the mate file)
   OK     pairing                mate names agree on every pair

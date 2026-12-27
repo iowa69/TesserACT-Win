@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/sample_limit_late_errors/late_1.fq.gz + fixtures/sample_limit_late_errors/late_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/sample_limit_late_errors/late_1.fq.gz + fixtures/sample_limit_late_errors/late_2.fq.gz
   OK     gzip                   'late_1.fq.gz' is complete
   OK     gzip                   'late_2.fq.gz' is complete
   FAIL   format                 1 malformed records (first at pair 200002); is this FASTQ?

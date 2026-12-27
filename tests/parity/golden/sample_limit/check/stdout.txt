@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/sample_limit/limit_1.fq.gz + fixtures/sample_limit/limit_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/sample_limit/limit_1.fq.gz + fixtures/sample_limit/limit_2.fq.gz
   OK     gzip                   'limit_1.fq.gz' is complete
   OK     gzip                   'limit_2.fq.gz' is complete
   OK     format                 200050 read pairs, every record well-formed

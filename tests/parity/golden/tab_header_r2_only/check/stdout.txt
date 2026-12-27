@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/tab_header_r2_only/tabr2_1.fq.gz + fixtures/tab_header_r2_only/tabr2_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/tab_header_r2_only/tabr2_1.fq.gz + fixtures/tab_header_r2_only/tabr2_2.fq.gz
   OK     gzip                   'tabr2_1.fq.gz' is complete
   OK     gzip                   'tabr2_2.fq.gz' is complete
   FAIL   format                 2000 malformed records (first at pair 1); is this FASTQ?

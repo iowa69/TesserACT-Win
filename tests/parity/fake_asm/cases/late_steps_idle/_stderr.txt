@@ -1,0 +1,9 @@
+[second-layer] mode=1 contigs=116 short_pieces=155 joins=0 links=0 through_short_pieces=1 stopped_in_one=0 left_out=0 joined_contigs=2 letters=812 open_letters=3 of_one_molecule=0 not_borne_out=0 unseen=0 scaffold_gaps closed=1 renewed=0 given_up=0 seconds asked=1.2 written=0.1 idle=the pairs of the library point outward, quiet=not said
+[graph-view] status=none reason="the graph is empty"
+[1/7] loading reads
+      600 reads, 90,000 bases, max length 150, paired  [mode: standard]
+
+  contigs      3
+  total length 10,000 bp
+  k-mer depth  23.9x (k=99)
+  elapsed      0.2s   peak memory 100.00 MB

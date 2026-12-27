@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/r2_midrecord/mid_1.fq + fixtures/r2_midrecord/mid_2.fq
+TesserACT 1.9.2 preflight: fixtures/r2_midrecord/mid_1.fq + fixtures/r2_midrecord/mid_2.fq
   FAIL   format                 1 malformed records (first at pair 2000); is this FASTQ?
   OK     pairing                mate names agree on every pair
   OK     quality                Phred+33 (codes 73-73 / 73-73)

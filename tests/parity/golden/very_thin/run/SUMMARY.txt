@@ -1,6 +1,6 @@
-TesserACT 1.9.1b1 run summary
+TesserACT 1.9.2 run summary
   reads    fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
-  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1
+  version  tesseract 1.9.2, engine TesserACT 1.9.2
   settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)
   preflight preflight: 0 failed, 1 warnings
 [vanilla assembly] out/very_thin/run
@@ -9,7 +9,9 @@ TesserACT 1.9.1b1 run summary
   OK     contigs.fasta          20 contigs, 2641 bp; largest 183; N50 134 (L50 9); N90 114 (L90 18); behind them 56 short graph pieces marked _short (4511 bp), not counted
   OK     self-check             k-mer completeness 0.00000, QV 99.00; no high-copy sequence lost
   OK     circles                0 replicons written circular (read-verified join), 0 circle candidates failed verification and were written linear
+  OK     second layer           0 joins; not asked: library guard
   OK     map-back               skipped: install bwa or minimap2 to measure how many reads map back
+  OK     graph picture          in report.html, drawn by the browser
   OK     GC bias                1.00x: no GC coverage bias to correct
   WARN   thin data              the default k ladder assembled almost nothing; this result uses k = 21,33,55 (the first attempt is in attempt1_default_k/). Expect a fragmented assembly: sequence more deeply if you can
 

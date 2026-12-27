@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/phred64/phred64_1.fq.gz + fixtures/phred64/phred64_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/phred64/phred64_1.fq.gz + fixtures/phred64/phred64_2.fq.gz
   OK     gzip                   'phred64_1.fq.gz' is complete
   OK     gzip                   'phred64_2.fq.gz' is complete
   OK     format                 20000 read pairs, every record well-formed
@@ -9,6 +9,6 @@ TesserACT 1.9.1b1 preflight: fixtures/phred64/phred64_1.fq.gz + fixtures/phred64
   WARN   depth                  about 1x for a 5 Mb genome (assumed; set --genome-size for a better estimate): too thin for a reliable assembly; expect many breaks
   OK     adapters               0.00% of read pairs with adapter read-through
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   80 GB free in out/phred64/run_force
-  OK     memory                 16 GB available
+  OK     disk                   7 GB free in out/phred64/run_force
+  OK     memory                 20 GB available
 preflight: 2 failed, 1 warnings

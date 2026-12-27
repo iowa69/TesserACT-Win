@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/space_header/space_1.fq.gz + fixtures/space_header/space_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/space_header/space_1.fq.gz + fixtures/space_header/space_2.fq.gz
   OK     gzip                   'space_1.fq.gz' is complete
   OK     gzip                   'space_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

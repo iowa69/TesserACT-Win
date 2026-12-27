@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/gz_trailing_zeros/zeros_1.fq.gz + fixtures/gz_trailing_zeros/zeros_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/gz_trailing_zeros/zeros_1.fq.gz + fixtures/gz_trailing_zeros/zeros_2.fq.gz
   OK     gzip                   'zeros_1.fq.gz' is complete
   OK     gzip                   'zeros_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

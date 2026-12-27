@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/nonfastq/text_1.txt + fixtures/nonfastq/text_2.txt
+TesserACT 1.9.2 preflight: fixtures/nonfastq/text_1.txt + fixtures/nonfastq/text_2.txt
   FAIL   format                 10 malformed records (first at pair 1); is this FASTQ?
   OK     pairing                mate names agree on every pair
   OK     quality                Phred+33 (codes 999-0 / 999-0)

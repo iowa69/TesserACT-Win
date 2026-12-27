@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/len_one_240/len240_1.fq.gz + fixtures/len_one_240/len240_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/len_one_240/len240_1.fq.gz + fixtures/len_one_240/len240_2.fq.gz
   OK     gzip                   'len240_1.fq.gz' is complete
   OK     gzip                   'len240_2.fq.gz' is complete
   OK     format                 2000 read pairs, every record well-formed

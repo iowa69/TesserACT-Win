@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/phred64/phred64_1.fq.gz + fixtures/phred64/phred64_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/phred64/phred64_1.fq.gz + fixtures/phred64/phred64_2.fq.gz
   OK     gzip                   'phred64_1.fq.gz' is complete
   OK     gzip                   'phred64_2.fq.gz' is complete
   OK     format                 20000 read pairs, every record well-formed

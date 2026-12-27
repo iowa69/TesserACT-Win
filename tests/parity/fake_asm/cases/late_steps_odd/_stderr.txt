@@ -1,0 +1,12 @@
+[mosaic] written opened=2 letters=5 seconds=0.1
+[second-layer] mode=1 joins=2 links=1
+[graph-view] status=none reason="x"
+[graph-view] status=embedded
+ [mosaic] written opened=1 rewritten=1 letters=1 x=1
+[1/7] loading reads
+      600 reads, 90,000 bases, max length 150, paired  [mode: standard]
+
+  contigs      3
+  total length 10,000 bp
+  k-mer depth  23.9x (k=99)
+  elapsed      0.2s   peak memory 100.00 MB

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-"""The port against the bash ``tesseract`` 1.9.1b1 script.
+"""The port against the bash ``tesseract`` 1.9.2 script.
 
 Three kinds of evidence:
 
@@ -12,8 +12,8 @@ Three kinds of evidence:
 * where bash, awk and gzip exist, the real script and the port are run side by side on
   three read sets, which proves that the goldens are what the script prints today.
 
-The cases are counted in ``test_how_many_cases``: 182 goldens, 17 of them belong to a
-command line and are skipped, 165 apply, 158 are identical and 7 differ on purpose
+The cases are counted in ``test_how_many_cases``: 186 goldens, 17 of them belong to a
+command line and are skipped, 169 apply, 162 are identical and 7 differ on purpose
 (departures F2 and F7 of the audit), each of which is asserted in its own test.
 """
 
@@ -72,14 +72,14 @@ def _explain(case: H.Case, outcome: H.Outcome, differences) -> str:
 
 def test_how_many_cases():
     """The numbers quoted in the report. A new golden must be sorted into one of the groups."""
-    assert len(CASES) == 182
+    assert len(CASES) == 186
     assert len(COMMAND_LINE) == 17
-    assert len(APPLICABLE) == 165
-    assert len(IDENTICAL) == 158
+    assert len(APPLICABLE) == 169
+    assert len(IDENTICAL) == 162
     assert sorted(DEPARTURES) == sorted(case.name for case in APPLICABLE if case.name in DEPARTURES)
     assert sum(1 for case in IDENTICAL if case.kind == "check") == 76
-    assert sum(1 for case in IDENTICAL if case.kind == "run") == 82
-    assert sum(1 for case in IDENTICAL if case.kind == "run" and case.stub) == 65
+    assert sum(1 for case in IDENTICAL if case.kind == "run") == 86
+    assert sum(1 for case in IDENTICAL if case.kind == "run" and case.stub) == 69
     # Every check and every postflight case the audit lists is among the ones compared.
     assert {case.name for case in COMMAND_LINE} == {
         "_args/check_missing_r2", "_args/check_not_first", "_args/check_without_engine", "_args/help",
@@ -354,7 +354,7 @@ def test_constants_are_the_literals_of_the_script():
     assert names == {"file", "gzip", "pairing", "format", "quality", "read length", "depth", "adapters", "poly-G",
                      "N bases", "disk", "memory", "exit status", "scaffolds.fasta", "contigs.fasta", "size",
                      "report.json", "self-check", "circles", "spike-in", "library", "map-back", "thin data",
-                     "organism", "second organism", "GC bias",
+                     "organism", "second organism", "GC bias", "one place", "second layer", "graph picture",
                      "evaluation", "graph figure", "ledger"}      # the last three: options this program does not have
 
 

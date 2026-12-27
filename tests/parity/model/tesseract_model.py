@@ -5,7 +5,7 @@
 
 NOT the Windows port. It exists to prove that the written specification is complete: it is
 written from the specification, section by section, and parity_check.py shows that it
-reproduces the captured output of the real `tesseract` 1.9.1b1 script on every golden case.
+reproduces the captured output of the real `tesseract` 1.9.2 script on every golden case.
 It keeps the script's message texts byte for byte so that the comparison can be exact.
 
 Linux-only parts (free disk through statvfs, free memory through /proc/meminfo) are marked;
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import zlib
 
-SCRIPT_VERSION = "1.9.1b1"
+SCRIPT_VERSION = "1.9.2"
 SCRIPT_SHA256 = "e7071997a164a276791bdecbf9d5d900e40cf2c64e21f5e73855fbb61d610dea"
 ORGANISM_MB = {"kpneumoniae": "5.5", "ecoli": "5.1", "ecloacae": "5.0", "abaumannii": "4.0",
                "paeruginosa": "6.6", "saureus": "2.8", "efaecium": "3.0", "senterica": "4.9"}
@@ -398,6 +398,43 @@ def detect_organism(report_path):
     return call if call in ORGANISM_MB else ""
 
 
+def last_line(d, start):
+    try:
+        with open(os.path.join(d, "assembly.log"), "rb") as fh:
+            found = [x for x in fh.read().split(b"\n") if x.startswith(start)]
+    except OSError:
+        found = []
+    return found[-1] if found else b""
+
+
+def number(line, key):
+    # greedy as sed is: the last place where " key=" stands
+    return re.fullmatch(rb".* " + key + rb"=([0-9]*)( .*)", line).group(1)
+
+
+def late_steps(rep, d):
+    mo = last_line(d, b"[mosaic] written ")
+    if mo:
+        say = mo
+        if re.search(rb" opened=[0-9]* rewritten=[0-9]* letters=[0-9]* ", mo):
+            say = (number(mo, b"opened") + b" contigs opened where two parts of the genome met; " + number(mo, b"letters") + b" bases in "
+                   + number(mo, b"rewritten") + b" places corrected to their own copy")
+        rep.pf("OK", "one place", say)
+    sl = last_line(d, b"[second-layer] mode=1 ")
+    if not sl:
+        return
+    if b" idle=" in sl:
+        say = b"0 joins; not asked: " + sl.partition(b" idle=")[2]
+    elif b" quiet=" in sl:
+        say = b"0 joins between contig ends that were still open: " + sl.partition(b" quiet=")[2]
+    elif re.search(rb" joins=[0-9]* links=[0-9]* .* renewed=[0-9]* ", sl):
+        say = (number(sl, b"joins") + b" joins between contig ends that were still open; " + number(sl, b"links")
+               + b" neighbours with an estimated distance in scaffolds.fasta, " + number(sl, b"renewed") + b" of them known before")
+    else:
+        say = sl
+    rep.pf("OK", "second layer", say)
+
+
 def check_dir(rep, d, rc, gsize, detected, extra):
     rep.say("[vanilla assembly] %s" % d)
     if rc != 0:
@@ -460,6 +497,7 @@ def check_dir(rep, d, rc, gsize, detected, extra):
     nlin = first(rb'"written_linear": *([0-9]*)', js)
     if ncirc:
         rep.pf("OK", "circles", b"%s replicons written circular (read-verified join), %s circle candidates failed verification and were written linear" % (ncirc, nlin or b"0"))
+    late_steps(rep, d)
     spike = first(rb'"spikein": *([0-9]*)', js)
     if int(spike or 0) > 0:
         rep.pf("WARN", "spike-in", b"%s PhiX record(s) labelled _spikein: remove them before submission" % spike)
@@ -467,6 +505,10 @@ def check_dir(rep, d, rc, gsize, detected, extra):
     if guard and guard != b"pass":
         rep.pf("WARN", "library", b"pair orientation check '%s': not a standard FR library; pair-based joins were disabled" % guard)
     rep.pf("OK", "map-back", "skipped: install bwa or minimap2 to measure how many reads map back")
+    with open(os.path.join(d, "assembly.log"), "rb") as fh:
+        view = [x for x in fh.read().split(b"\n") if x.startswith(b"[graph-view] status=")][:1]
+    if nonempty(os.path.join(d, "report.html")) and view and b"status=embedded" in view[0]:
+        rep.pf("OK", "graph picture", "in report.html, drawn by the browser")
     with open(os.path.join(d, "assembly_stats.tsv"), "wb") as fh:
         fh.write(b"metric\tvalue\n" + b"".join(b("%s\t%d\n" % kv) for kv in stats))
 

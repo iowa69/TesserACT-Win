@@ -6,7 +6,7 @@
     python3 make_fake_cases.py [OUTDIR]        (default: ./cases next to this file)
 
 Each directory is what tesseract-asm could leave in -o OUT. report.json follows the layout
-of the real 1.9.1b1 report (top-level keys one per line, the whole "p2" object on one line,
+of the real 1.9.2 report (top-level keys one per line, the whole "p2" object on one line,
 `"key": value` spacing) but carries only the keys the wrapper reads plus a few neighbours.
 """
 import os
@@ -49,7 +49,7 @@ def report(call="none", circ=0, lin=0, spike=0, verdict="pass", detect=True, ver
           % (0 if verdict == "pass" else 1, verdict, r3s, spike, spike * 5386, det))
     lines = ["{", '    "tool": "TesserACT",']
     if version:
-        lines.append('    "version": "1.9.1b1",')
+        lines.append('    "version": "1.9.2",')
     lines += ['    "mode": "standard",', p2, '    "assembly": {', '        "contigs": 3', "    }", "}"]
     return eol.join(lines) + eol
 
@@ -68,6 +68,11 @@ GFA = "H\tVN:Z:1.0\nS\t1\tACGT\n"
 GC_LINE = ("[evaluate] eval_gc_bias=9.99\n[gc-repeat] enabled=%d model=windowed applied=0 gc_bias=%s gc_p50=50 gc_p95=61 "
            "spread=1.00 windows=463 freed=0\n[gc-repeat] enabled=0 gc_bias=7.77\n")
 THIN_LINE = "[thin-organism] certain=%d reason=depth thin_depth=%s main_depth=%s thin_bases=%d ratio=0.1\n"
+MOSAIC = ("[mosaic] written opened=%d rewritten=%d letters=%d scaffolds_parted=1 circles_opened=0 judged_again=3 written_n=0 "
+          "seconds=0.8")
+SECOND_LAYER = ("[second-layer] mode=%d contigs=116 short_pieces=155 joins=%d links=%d through_short_pieces=1 stopped_in_one=0 left_out=0 "
+                "joined_contigs=2 letters=812 open_letters=3 of_one_molecule=0 not_borne_out=0 unseen=0 scaffold_gaps closed=1 renewed=%d "
+                "given_up=0 seconds asked=1.2 written=0.1%s")
 
 
 def main():
@@ -142,7 +147,7 @@ def main():
     put("scaffolds", std(**{"scaffolds.fasta": sc, "scaffolds.agp": "##agp-version\t2.1\n"}))
 
     # 14. minimal report: only "version"; no self-check table
-    put("minimal_report", std(**{"report.json": '{"version": "1.9.1b1"}\n', "p2_self_qa.tsv": None}))
+    put("minimal_report", std(**{"report.json": '{"version": "1.9.2"}\n', "p2_self_qa.tsv": None}))
 
     # 15. report without "version"
     put("no_version", std(**{"report.json": report(version=False)}))
@@ -197,6 +202,22 @@ def main():
     put("thin_then_gc.retry", robust)
     put("thin_fails_then_gc_fails", thin_biased)
     put("thin_fails_then_gc_fails.retry", broken)
+
+    # ---- added for 1.9.2: the steps behind the polishing, and the assembly graph inside report.html
+    def late(*lines, **over):
+        return std(**dict({"_stderr.txt": "".join(line + "\n" for line in lines) + log3}, **over))
+    # the last line of each kind counts; the "would" line of a trial run and the detail lines do not
+    put("late_steps", late(MOSAIC % (9, 9, 9), MOSAIC % (2, 1, 14), "[mosaic] mode=1 contigs=5 places=3 opened=7 rewritten=7 letters=7",
+                           SECOND_LAYER % (1, 8, 8, 8, ""), SECOND_LAYER % (1, 3, 5, 4, ""), SECOND_LAYER % (2, 6, 6, 6, ""),
+                           "[graph-view] status=embedded data_bytes=812 bytes=175000 seconds=0.00", **{"report.html": "<html></html>\n"}))
+    put("late_steps_idle", late(SECOND_LAYER % (1, 0, 0, 0, " idle=the pairs of the library point outward, quiet=not said"),
+                                '[graph-view] status=none reason="the graph is empty"', **{"report.html": "<html></html>\n"}))
+    # a reason may hold the mark of the other one: the script asks for idle= first, and cuts at the first mark
+    put("late_steps_quiet", late(SECOND_LAYER % (1, 0, 0, 0, " quiet=no place is sure enough, quiet=nothing is joined"),
+                                 "[graph-view] status=embedded data_bytes=812 bytes=175000 seconds=0.00"))
+    put("late_steps_odd", late("[mosaic] written opened=2 letters=5 seconds=0.1", "[second-layer] mode=1 joins=2 links=1",
+                               '[graph-view] status=none reason="x"', "[graph-view] status=embedded", " [mosaic] written opened=1 rewritten=1 letters=1 x=1",
+                               **{"report.html": ""}))
     print("cases written to %s" % root)
 
 

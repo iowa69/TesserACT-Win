@@ -2,7 +2,7 @@
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
 """What the parity tests share: the fixtures, the golden cases, and the port driven like the script.
 
-The goldens under ``golden/`` were captured from the real bash ``tesseract`` 1.9.1b1 and are
+The goldens under ``golden/`` were captured from the real bash ``tesseract`` 1.9.2 and are
 never edited. Each case directory holds ``cmd.txt`` (the command that was run, with paths
 relative to this folder), what the script printed, its exit status and, for runs, the
 files it left behind.
@@ -48,7 +48,7 @@ UPSTREAM_SKETCH = os.path.join(ROOT, "engines", "tesseract", "upstream", "models
 PINNED_FREE_BYTES = 8 << 30
 PINNED_MEMORY_BYTES = 8 << 30
 #: What the stand-in engine prints for ``--version``.
-STUB_VERSION_LINE = "TesserACT 1.9.1b1-fake"
+STUB_VERSION_LINE = "TesserACT 1.9.2-fake"
 #: Files the wrapper writes itself; everything else in an output folder is the engine's.
 WRAPPER_FILES = ("preflight.txt", "SUMMARY.txt", "assembly_stats.tsv")
 

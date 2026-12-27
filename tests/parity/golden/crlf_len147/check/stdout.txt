@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/crlf_len147/crlf147_1.fq + fixtures/crlf_len147/crlf147_2.fq
+TesserACT 1.9.2 preflight: fixtures/crlf_len147/crlf147_1.fq + fixtures/crlf_len147/crlf147_2.fq
   OK     format                 2000 read pairs, every record well-formed
   OK     pairing                mate names agree on every pair
   FAIL   quality                -1 file: quality characters below '!' (code 0): not FASTQ Phred+33

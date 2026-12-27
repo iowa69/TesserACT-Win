@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/magic_not_extension/lies_1.fq.gz + fixtures/magic_not_extension/lies_2.fq
+TesserACT 1.9.2 preflight: fixtures/magic_not_extension/lies_1.fq.gz + fixtures/magic_not_extension/lies_2.fq
   OK     gzip                   'lies_2.fq' is complete
   OK     format                 2000 read pairs, every record well-formed
   OK     pairing                mate names agree on every pair

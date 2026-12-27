@@ -1,15 +1,17 @@
-TesserACT 1.9.1b1 run summary
+TesserACT 1.9.2 run summary
   reads    fixtures/thin/thin_1.fq.gz + fixtures/thin/thin_2.fq.gz
-  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1
+  version  tesseract 1.9.2, engine TesserACT 1.9.2
   settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)
   preflight preflight: 0 failed, 1 warnings
 [vanilla assembly] out/thin/run_gs0.3
   OK     exit status            0
-  OK     scaffolds.fasta        14 records (scaffolds with N gaps; scaffolds.agp lists them)
-  OK     contigs.fasta          21 contigs, 296610 bp; largest 41121; N50 25272 (L50 5); N90 6264 (L90 14); behind them 19 short graph pieces marked _short (2706 bp), not counted
-  OK     self-check             k-mer completeness 0.99588, QV 43.60; no high-copy sequence lost
+  OK     scaffolds.fasta        6 records (scaffolds with N gaps; scaffolds.agp lists them)
+  OK     contigs.fasta          12 contigs, 297806 bp; largest 76547; N50 34901 (L50 3); N90 15386 (L90 8); behind them 16 short graph pieces marked _short (2242 bp), not counted
+  OK     self-check             k-mer completeness 0.99637, QV 42.55; no high-copy sequence lost
   OK     circles                0 replicons written circular (read-verified join), 0 circle candidates failed verification and were written linear
+  OK     second layer           9 joins between contig ends that were still open; 6 neighbours with an estimated distance in scaffolds.fasta, 2 of them known before
   OK     map-back               skipped: install bwa or minimap2 to measure how many reads map back
+  OK     graph picture          in report.html, drawn by the browser
   OK     GC bias                1.00x: no GC coverage bias to correct
 
 postflight: 0 failed, 0 warnings (details above; this text is in out/thin/run_gs0.3/SUMMARY.txt)

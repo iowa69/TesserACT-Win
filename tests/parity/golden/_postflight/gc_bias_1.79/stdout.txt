@@ -1,4 +1,4 @@
-TesserACT 1.9.1b1 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
+TesserACT 1.9.2 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
   OK     gzip                   'verythin_1.fq.gz' is complete
   OK     gzip                   'verythin_2.fq.gz' is complete
   OK     format                 300 read pairs, every record well-formed
@@ -8,13 +8,13 @@ TesserACT 1.9.1b1 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very
   WARN   depth                  about 0x for a 5 Mb genome (assumed; set --genome-size for a better estimate): too thin for a reliable assembly; expect many breaks
   OK     adapters               0.00% of read pairs with adapter read-through
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   80 GB free in out/_postflight/gc_bias_1.79
-  OK     memory                 17 GB available
+  OK     disk                   7 GB free in out/_postflight/gc_bias_1.79
+  OK     memory                 21 GB available
 preflight: 0 failed, 1 warnings
 assembling into out/_postflight/gc_bias_1.79 (vanilla) ...
-TesserACT 1.9.1b1 run summary
+TesserACT 1.9.2 run summary
   reads    fixtures/very_thin/verythin_1.fq.gz + fixtures/very_thin/verythin_2.fq.gz
-  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1-fake
+  version  tesseract 1.9.2, engine TesserACT 1.9.2-fake
   settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)
   preflight preflight: 0 failed, 1 warnings
 [vanilla assembly] out/_postflight/gc_bias_1.79

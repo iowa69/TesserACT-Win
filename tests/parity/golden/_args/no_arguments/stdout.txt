@@ -52,10 +52,12 @@ REPORT OPTIONS (none of them changes contigs.fasta)
                        them and one integrity verdict, in report.html and report.json. Its read
                        audit needs minimap2 or bwa. auto: on when one of them is on the PATH.
                        on: also without a mapper (the read audit is then reported as not run).
-  --graph-figure MODE  auto (default) | on | off. Draw the assembly graph into report.html and
-                       graph.svg with Plastr. auto: on when plastr (with its 'draw' command,
-                       also in the 'plastr' conda environment) and node are found. on: try anyway; a figure that cannot be drawn
-                       is one line in the report, never a failed run.
+  --graph-figure MODE  auto (default) | on | off. auto: report.html shows the assembly graph,
+                       drawn by the browser that opens it, with nothing to install: by depth, by
+                       final contig or by GC, plasmids marked, to be saved as PNG or SVG.
+                       on: also write graph.svg, which needs Plastr (with its 'draw' command) and
+                       Node.js; a figure that cannot be drawn is one line in the report, never a
+                       failed run. off: neither.
   --ledger             write decisions.tsv: one row for every decision the assembler took on a
                        graph node or a join, with the numbers it was taken on
 
@@ -70,7 +72,7 @@ OUTPUT (in OUTDIR)
   SUMMARY.txt          what was checked, every warning, and what to do about it
   report.html          the run in a browser; report.json for scripts
   assembly_graph.gfa   the assembly graph (opens in Bandage)
-  graph.svg            the picture of that graph shown in report.html (with --graph-figure)
+  graph.svg            the picture of that graph as a file (with --graph-figure on)
   decisions.tsv        the decision ledger (with --ledger; decisions.tsv.gz when TESSERACT_LEDGER_GZIP_BYTES made it)
 
 EXIT STATUS

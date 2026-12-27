@@ -3,12 +3,12 @@
 # Parity with the bash `tesseract` script
 
 `tesseract_win/readcheck.py` and `tesseract_win/postflight.py` reproduce the checks of the
-bash `tesseract` 1.9.1b1 script (`engines/tesseract/upstream/tesseract`). This folder holds the
+bash `tesseract` 1.9.2 script (`engines/tesseract/upstream/tesseract`). This folder holds the
 evidence and the tools. The specification is `docs/superpowers/audits/wrapper-port.md`.
 
 | path | what |
 |---|---|
-| `golden/` | 182 cases captured from the real script. Evidence: never edited by hand. |
+| `golden/` | 186 cases captured from the real script. Evidence: never edited by hand. |
 | `golden/SCRIPT_FINGERPRINT.json` | sections and literals of the script the goldens were captured from |
 | `make_fixtures.py` | writes the 56 read sets into `fixtures/` (not in git; about 25 s, 79 MB) |
 | `FIXTURES.sha256` | digest of those read sets, so that the generator cannot drift from the goldens |
@@ -18,7 +18,7 @@ evidence and the tools. The specification is `docs/superpowers/audits/wrapper-po
 | `run_golden.sh`, `make_toolbin.sh` | capture goldens again from a script (Linux, bash) |
 | `compare_goldens.py`, `compare_toolchains.sh` | compare a new capture with `golden/` |
 | `script_fingerprint.py` | says which sections and literals of a script changed |
-| `port_mutations.py` | 117 one-line mistakes put into a copy of the two modules; the tests must catch each |
+| `port_mutations.py` | 127 one-line mistakes put into a copy of the two modules; the tests must catch each |
 
 Everything the tools write goes to `fixtures/`, `toolbin/` and `out/`, which git ignores.
 
@@ -29,8 +29,8 @@ python3 -m pytest tests/test_wrapper_parity.py -q     # goldens, fingerprint, re
 python3 -m pytest tests/test_readcheck.py tests/test_postflight.py -q
 ```
 
-Of the 182 goldens, 17 belong to a command line (usage errors, `--help`, `--version`) and are
-skipped; 165 apply; 158 are identical byte for byte and 7 differ on purpose (an invalid genome
+Of the 186 goldens, 17 belong to a command line (usage errors, `--help`, `--version`) and are
+skipped; 169 apply; 162 are identical byte for byte and 7 differ on purpose (an invalid genome
 size is refused, a folder given as a read file is reported as unreadable), each asserted in a
 test of its own.
 
@@ -38,8 +38,8 @@ test of its own.
 
 ```
 python3 make_fixtures.py && ./make_toolbin.sh
-./run_golden.sh native noreal        # 166 cases without the engine, about a minute
-./run_golden.sh native all           # all 182, with build/engines/linux/tesseract-asm (some minutes)
+./run_golden.sh native noreal        # 170 cases without the engine, about a minute
+./run_golden.sh native all           # all 186, with build/engines/linux/tesseract-asm (some minutes)
 python3 compare_goldens.py           # out/golden-new against golden/
 ```
 
