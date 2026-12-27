@@ -8,8 +8,8 @@ TesserACT 1.9.2 preflight: fixtures/very_thin/verythin_1.fq.gz + fixtures/very_t
   WARN   depth                  about 9x for a 0.01 Mb genome: too thin for a reliable assembly; expect many breaks
   OK     adapters               0.00% of read pairs with adapter read-through
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   7 GB free in out/_postflight/long_options_and_order
-  OK     memory                 20 GB available
+  OK     disk                   10 GB free in out/_postflight/long_options_and_order
+  OK     memory                 21 GB available
 preflight: 0 failed, 1 warnings
 assembling into out/_postflight/long_options_and_order (vanilla) ...
 TesserACT 1.9.2 run summary

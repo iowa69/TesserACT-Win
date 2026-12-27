@@ -154,7 +154,8 @@ with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:
 if not thin:
     print("[gc-repeat] unitigs=1 gc_bias=%s" % ("2.35" if mode in ("gc", "gc fails", "thin gc") else "1.02"))
 print("[7/7] writing output")
-print("[late] the contigs before the late steps are in assembly/contigs.first_layer.fasta until these are done", flush=True)
+print("[late] the contigs before the late steps (circles not named yet) are in"
+      " assembly/contigs.first_layer.fasta until these are done", flush=True)
 print("[second-layer] mode=1 contigs=1 joins=0 links=0 renewed=0 written=0.0 quiet=no place is sure enough")
 print("[ring-proof] mode=1 claims=0 taken_back=0")
 print("  k-mer depth  %s" % ("1.2x (k=21)" if thin else "30.0x (k=99)"), flush=True)

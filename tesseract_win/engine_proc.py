@@ -159,9 +159,9 @@ _ASM_STEP_EXTRA = re.compile(r"\s*\(.*\)$")
 # "  k=55  count 0.5s  distinct=...", "  k=127 graph 0.3s ..." (format "  k=%-3d ..."). A line whose text
 # starts with "[" is a remark of the engine ("  k=21  [weak_kmer] ..."); step 2 prints some as well.
 _ASM_K = re.compile(r"^  k=(\d+)\s+([^\s\[].*)$")
-# The late steps: "[late] the contigs before the late steps are in ... until these are done" comes before them,
-# "[ring-proof] mode=1 claims=2 taken_back=0" after them (when circles are checked), and then "      out/contigs.fasta",
-# the file they were for. The lines between are about single places.
+# The late steps: "[late] the contigs before the late steps (circles not named yet) are in ... until these are done"
+# comes before them, "[ring-proof] mode=1 claims=2 taken_back=0" after them (when circles are checked), and then
+# "      out/contigs.fasta", the file they were for. The lines between are about single places.
 _ASM_LATE = re.compile(r"^\[late\] ")
 _ASM_LATE_DONE = re.compile(r"^(?:\[ring-proof\] mode=|\s+(?:.*[/\\])?contigs\.fasta\b)")
 # "  [===========             ]  47.5%  466.94K reads  92.25K reads/s"

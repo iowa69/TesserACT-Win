@@ -55,7 +55,7 @@
   [deep_norm] sel=30.0 target=2.0 peak=4.0 candidates=0 dropped=0
   [deep_norm_counts] enabled=1 ran=1 rule=both selected_pairs=0 thinned_pairs=0 selected_single=0 thinned_single=0 masked_reads=0
   [ec_cap_mask] enabled=1 capTruncatedWalks=0 capStops=0 basesMaskedAtCap=0
-      12 bases corrected in 10 reads (353 had no trusted anchor), 0.0s
+      12 bases corrected in 10 reads (353 had no trusted anchor), 0.1s
       18,278 bases masked as unvouchable (20.31% of input)
 [3/7] de Bruijn iterations
   k=21  [weak_kmer] mode=1 cutoff=2 vacant=208 clean=192 witnesses=0 onto_tip=0 onto_occupied=0 joins=0 false_share=1.00e+00 admit=0 no_calibration=0 false_share_refused=0 several_partners=0 same_end=0 several_sequences=0 weak_rival=0 unsure_bases=0 minority_read=0 kmers=0 error_rate=7.31e-02 own_flank=0
@@ -218,7 +218,7 @@
 [om2-clonal] enabled=0 ran=0 skip=- k=0 d_near=NA group=- records=0 candidates=0 ends_placed=0 proposals=0 mutual=0 refused_pairs=0 refused_graph=0 refused_size=0 refused_c1=0 cycle_cut=0 joins=0 joins_positional=0 joins_layout=0 joins_non_positional=0 no_fill=0 sized_graph=0 sized_nr=0 contra_checked=0 contra_broken=0 contra_kept_proven=0 chains=0 records_out=0 nrp=0 plasmid_tracks=0 plasmid_candidates=0 plasmid_mutual=0 plasmid_joins=0 refused_depth=0 annotated=0 confident=0 supported=0 provisional=0 gap_claims=0 ms=0 overlap_joins=0 overlap_c1_conflict=0 vouched=0 bracket_would=0 bracket_joins=0 merged=0 size_checked=0 size_agree=0 resized=0 walksize_checked=0 walksize_resized=0 walksize_links=0 kc2_checked=0 kc2_nofill=0 kc2_links=0 conf_capped=0 discord_events=0 discord=0 cap_walk_c1=0 unverified_broken=0 strict=0 strict_nr0=0 strict_checked=0 strict_broken=0 strict_refused=0 strict_periodic=0 strict_no_relative=0
 [p2-ends] enabled=1 lowercase=1 records=0 ends=0 tip_ends=0 tip_bases=0 lowercased_bases=0 unique=0 branching=0 repeat_only=0 none=0 na=0
 [p2-sqa] enabled=1 ran=1 completeness=0.00000 qv_read0=99.00 missing_gt10x_bp=0 missing_3_10x_bp=0 spike_solid=0 alarm=0
-[p2-prov] enabled=1 files=4 bytes=11768717
+[p2-prov] enabled=1 files=4 bytes=11777469
 [p2-detect] enabled=1 ran=1 best=kpneumoniae best_score=0.0000 second=abaumannii second_score=0.0000 call=- mixture=0 model_applied=0
 [p2-readpass] enabled=1 files=2 reads=600 bases=90000
 [graph-view] status=embedded data_bytes=557 bytes=174579 seconds=0.00
@@ -231,4 +231,4 @@
   N50          0 bp    N90 0 bp    L50 0
   GC           0.00%
   k-mer depth  0.0x (k=99)
-  elapsed      0.1s   peak memory 47.42 MB
+  elapsed      0.2s   peak memory 43.50 MB

@@ -8,8 +8,8 @@ TesserACT 1.9.2 preflight: fixtures/adapter/adapter_1.fq.gz + fixtures/adapter/a
   WARN   depth                  about 4x for a 5 Mb genome (assumed; set --genome-size for a better estimate): too thin for a reliable assembly; expect many breaks
   WARN   adapters               7.9% of read pairs carry Illumina adapter sequence: trim them first (fastp, cutadapt)
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   7 GB free in out/adapter/run
-  OK     memory                 20 GB available
+  OK     disk                   9 GB free in out/adapter/run
+  OK     memory                 23 GB available
 preflight: 0 failed, 2 warnings
 assembling into out/adapter/run (vanilla) ...
 TesserACT 1.9.2 run summary

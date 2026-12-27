@@ -9,8 +9,8 @@ TesserACT 1.9.2 preflight: fixtures/r2_short/r2short_1.fq.gz + fixtures/r2_short
   WARN   depth                  about 1x for a 5 Mb genome (assumed; set --genome-size for a better estimate): too thin for a reliable assembly; expect many breaks
   OK     adapters               0.00% of read pairs with adapter read-through
   OK     poly-G                 0.00% of read pairs end in a poly-G run
-  OK     disk                   7 GB free in out/r2_short/run_force
-  OK     memory                 20 GB available
+  OK     disk                   10 GB free in out/r2_short/run_force
+  OK     memory                 21 GB available
 preflight: 1 failed, 1 warnings
 assembling into out/r2_short/run_force (vanilla) ...
 TesserACT 1.9.2 run summary

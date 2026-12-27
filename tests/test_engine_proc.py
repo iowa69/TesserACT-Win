@@ -718,8 +718,8 @@ def test_progress_of_the_assembler_banners():
 def test_progress_of_the_late_steps():
     """They come after "[7/7]" and can take minutes: the window must say what is going on."""
     late = Progress(7, 7, engine_proc.ASSEMBLER_LATE_DETAIL)
-    assert parse_progress("tesseract-asm", "[late] the contigs before the late steps are in C:\\r\\contigs.first_layer.fasta "
-                                           "until these are done") == late
+    assert parse_progress("tesseract-asm", "[late] the contigs before the late steps (circles not named yet) are in "
+                                           "C:\\r\\contigs.first_layer.fasta until these are done") == late
     assert parse_progress("tesseract-asm", "[late] the contigs before the late steps are not on disk: cannot write x") == late
     assert parse_progress("tesseract-asm", "[ring-proof] mode=1 claims=2 taken_back=0") == Progress(7, 7, "writing output")
     for line in ("      out/run 1/contigs.fasta", "      C:\\r\\contigs.fasta  (116 contigs, split at 432 gap bases)"):
