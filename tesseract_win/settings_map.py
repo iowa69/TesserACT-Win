@@ -7,7 +7,7 @@ the tests cannot drift apart. Nothing here starts a process or touches a file.
 
 The trimming flags follow ``docs/superpowers/audits/scepter-port.md`` sections B1 to B3:
 with the three quality options ticked, ``scepter_command`` gives the audit's "fully explicit
-form" of ``--preset assembly``. The assembly arguments follow the bash ``tesseract`` 1.9.1b1 script,
+form" of ``--preset assembly``. The assembly arguments follow the bash ``tesseract`` 1.9.2 script,
 which starts the engine as ``tesseract-asm -1 R1 -2 R2 -o OUT -t N [-k 21,33,55] <the rest>``.
 
 The builders do not check values. Call :func:`validate_trim` and :func:`validate_assembly`

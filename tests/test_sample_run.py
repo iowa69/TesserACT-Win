@@ -100,7 +100,7 @@ import json, os, random, signal, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
 if "--version" in args:
-    print("TesserACT 1.9.1b1")
+    print("TesserACT 1.9.2")
     sys.exit(0)
 try:
     plan = json.load(open(os.path.join(here, "plan.json")))
@@ -146,7 +146,7 @@ if mode != "nothing":
         for start in range(0, length, 70):
             fasta.write(text[start:start + 70] + "\\n")
 with open(os.path.join(out, "report.json"), "w") as report:
-    report.write('{{"version": "1.9.1b1", "written_circular": 0, "written_linear": 0}}\\n')
+    report.write('{{"version": "1.9.2", "written_circular": 0, "written_linear": 0}}\\n')
 with open(os.path.join(out, "report.html"), "w") as page:
     page.write("<html><body>stand-in</body></html>\\n")
 with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:
@@ -154,6 +154,9 @@ with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:
 if not thin:
     print("[gc-repeat] unitigs=1 gc_bias=%s" % ("2.35" if mode in ("gc", "gc fails", "thin gc") else "1.02"))
 print("[7/7] writing output")
+print("[late] the contigs before the late steps are in assembly/contigs.first_layer.fasta until these are done", flush=True)
+print("[second-layer] mode=1 contigs=1 joins=0 links=0 renewed=0 written=0.0 quiet=no place is sure enough")
+print("[ring-proof] mode=1 claims=0 taken_back=0")
 print("  k-mer depth  %s" % ("1.2x (k=21)" if thin else "30.0x (k=99)"), flush=True)
 '''
 
@@ -313,12 +316,12 @@ def test_the_files_say_what_the_ubuntu_command_would_say(finished):
         preflight = handle.read()
     # The reads are named as the engine was given them: relative, so the lines stay true after the move.
     first = os.path.join("trimming", "KP_1_trimmed_R1.fastq.gz")
-    assert preflight.splitlines()[0].startswith("TesserACT 1.9.1b1 preflight: %s + " % first)
+    assert preflight.splitlines()[0].startswith("TesserACT 1.9.2 preflight: %s + " % first)
     assert "preflight: 0 failed, 0 warnings" in preflight.splitlines()[-1]
     with open(os.path.join(folder, "SUMMARY.txt"), encoding="utf-8") as handle:
         summary = handle.read()
     assert "[vanilla assembly] assembly" in summary and "postflight: 0 failed, 0 warnings" in summary
-    assert "version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1" in summary
+    assert "version  tesseract 1.9.2, engine TesserACT 1.9.2" in summary
     with open(os.path.join(folder, "assembly.log"), encoding="utf-8") as handle:
         log_text = handle.read()
     for variable, value in postflight.PROFILE_ENV:
@@ -341,6 +344,7 @@ def test_events_tell_the_stages_in_order_and_do_not_flood(tmp_path, reads):
     texts = [e.text for e in run.events if isinstance(e, StageProgress)]
     assert "Trimming: 100 %" in texts and "Checking reads: 100 %" in texts
     assert "Step 1 of 7: reading the reads" in texts and "Step 7 of 7: writing the results" in texts
+    assert "Step 7 of 7: a second look at joins and open contig ends" in texts
     assert any(t.startswith("Step 3 of 7: building the assembly graph (k = ") for t in texts)
     assert all(e.fraction is None or 0.0 <= e.fraction <= 1.0 for e in run.events if isinstance(e, StageProgress))
     assert all(e.fraction is None for e in run.events
@@ -839,7 +843,7 @@ _NOISY_ASM = '''\
 import os, sys, time
 args = sys.argv[1:]
 if "--version" in args:
-    print("TesserACT 1.9.1b1")
+    print("TesserACT 1.9.2")
     sys.exit(0)
 out = args[args.index("-o") + 1]
 os.makedirs(out, exist_ok=True)
@@ -853,7 +857,7 @@ while time.time() < end:
 with open(os.path.join(out, "contigs.fasta"), "w") as fasta:
     fasta.write(">NODE_1_length_700_cov_30.0000\\n" + "ACGT" * 175 + "\\n")
 with open(os.path.join(out, "report.json"), "w") as report:
-    report.write('{{"version": "1.9.1b1", "written_circular": 0, "written_linear": 0}}\\n')
+    report.write('{{"version": "1.9.2", "written_circular": 0, "written_linear": 0}}\\n')
 with open(os.path.join(out, "report.html"), "w") as page:
     page.write("<html><body>stand-in</body></html>\\n")
 with open(os.path.join(out, "assembly_graph.gfa"), "w") as graph:

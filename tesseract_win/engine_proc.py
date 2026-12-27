@@ -120,11 +120,15 @@ def last_error_line(log_tail: str) -> str:
 ENGINE_ASSEMBLER = "tesseract-asm"
 ENGINE_TRIMMER = "scepter"
 
-#: tesseract-asm 1.9.1b1 numbers its banners "[1/7]" to "[7/7]" (``src/assembler.cpp``).
+#: tesseract-asm 1.9.2 numbers its banners "[1/7]" to "[7/7]" (``src/assembler.cpp``).
 ASSEMBLER_STEPS = 7
 #: The step whose lines carry a k-mer size: "[3/7] de Bruijn iterations".
 ASSEMBLER_GRAPH_STEP = 3
 ASSEMBLER_GRAPH_DETAIL = "de Bruijn iterations"
+#: Inside its last step, before contigs.fasta is written, the engine looks at joins and open contig ends
+#: once more. That takes from a second to some minutes and has no banner of its own.
+ASSEMBLER_LAST_DETAIL = "writing output"
+ASSEMBLER_LATE_DETAIL = "late steps"
 
 
 @dataclass(frozen=True)
@@ -155,6 +159,11 @@ _ASM_STEP_EXTRA = re.compile(r"\s*\(.*\)$")
 # "  k=55  count 0.5s  distinct=...", "  k=127 graph 0.3s ..." (format "  k=%-3d ..."). A line whose text
 # starts with "[" is a remark of the engine ("  k=21  [weak_kmer] ..."); step 2 prints some as well.
 _ASM_K = re.compile(r"^  k=(\d+)\s+([^\s\[].*)$")
+# The late steps: "[late] the contigs before the late steps are in ... until these are done" comes before them,
+# "[ring-proof] mode=1 claims=2 taken_back=0" after them (when circles are checked), and then "      out/contigs.fasta",
+# the file they were for. The lines between are about single places.
+_ASM_LATE = re.compile(r"^\[late\] ")
+_ASM_LATE_DONE = re.compile(r"^(?:\[ring-proof\] mode=|\s+(?:.*[/\\])?contigs\.fasta\b)")
 # "  [===========             ]  47.5%  466.94K reads  92.25K reads/s"
 _SCEPTER_PERCENT = re.compile(r"^\s*\[[= ]*\]\s*(\d{1,3}(?:\.\d+)?)%(.*)$")
 # the same line when the size of the input is not known: "  466.94K reads  92.25K reads/s"
@@ -188,6 +197,10 @@ def parse_progress(engine: str, line: str) -> Optional[Progress]:
         if match and not match.group(2).startswith("skipped"):
             return Progress(step=ASSEMBLER_GRAPH_STEP, total_steps=ASSEMBLER_STEPS,
                             detail=ASSEMBLER_GRAPH_DETAIL, k=int(match.group(1)))
+        if _ASM_LATE.match(text):
+            return Progress(step=ASSEMBLER_STEPS, total_steps=ASSEMBLER_STEPS, detail=ASSEMBLER_LATE_DETAIL)
+        if _ASM_LATE_DONE.match(text):
+            return Progress(step=ASSEMBLER_STEPS, total_steps=ASSEMBLER_STEPS, detail=ASSEMBLER_LAST_DETAIL)
         return None
     if kind == ENGINE_TRIMMER:
         match = _SCEPTER_PERCENT.match(text)
@@ -214,7 +227,7 @@ def _first_line(text: str) -> str:
 
 
 def engine_version(exe: str, *, timeout: float = _VERSION_TIMEOUT) -> str:
-    """The first line an engine prints for ``--version``, e.g. ``TesserACT 1.9.1b1``.
+    """The first line an engine prints for ``--version``, e.g. ``TesserACT 1.9.2``.
 
     Raises :class:`EngineStartError` when the engine cannot be started (missing, blocked,
     a part it needs is missing), ends with an error, prints nothing, or does not answer

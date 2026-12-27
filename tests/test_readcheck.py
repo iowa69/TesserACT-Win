@@ -110,7 +110,7 @@ def test_a_good_pair_prints_what_the_script_prints(tmp_path):
     one, two = simple_pair(3)
     result = check(tmp_path, gz(fastq(one)), fastq(two), names=("s_1.fq.gz", "s_2.fq"))
     assert result.text == (
-        "TesserACT 1.9.1b1 preflight: s_1.fq.gz + s_2.fq\n"
+        "TesserACT 1.9.2 preflight: s_1.fq.gz + s_2.fq\n"
         "  OK     gzip                   's_1.fq.gz' is complete\n"
         "  OK     format                 3 read pairs, every record well-formed\n"
         "  OK     pairing                mate names agree on every pair\n"
@@ -136,10 +136,10 @@ def test_the_path_printed_can_differ_from_the_path_opened(tmp_path):
     one, two = simple_pair(2)
     a, b = put(tmp_path, "x_1.fq.gz", gz(fastq(one))), put(tmp_path, "x_2.fq.gz", gz(fastq(two)))
     shown = check_reads(a, b, wording="upstream", shown_read1="trimming/x_1.fq.gz", shown_read2="trimming/x_2.fq.gz")
-    assert shown.header == "TesserACT 1.9.1b1 preflight: trimming/x_1.fq.gz + trimming/x_2.fq.gz"
+    assert shown.header == "TesserACT 1.9.2 preflight: trimming/x_1.fq.gz + trimming/x_2.fq.gz"
     assert line(shown, "gzip").message == "'x_1.fq.gz' is complete"          # the base name, as the script
     plain = check_reads(a, b, wording="upstream")
-    assert plain.header == "TesserACT 1.9.1b1 preflight: %s + %s" % (a, b)
+    assert plain.header == "TesserACT 1.9.2 preflight: %s + %s" % (a, b)
     assert plain.lines == shown.lines
 
 
@@ -449,7 +449,7 @@ def test_missing_empty_and_folder(tmp_path):
     empty = put(tmp_path, "e_2.fq.gz", b"")
     missing = str(tmp_path / "nope_2.fq")
     result = check_reads(good, empty, wording="upstream", shown_read1="g_1.fq.gz", shown_read2="in/e_2.fq.gz")
-    assert result.text == ("TesserACT 1.9.1b1 preflight: g_1.fq.gz + in/e_2.fq.gz\n"
+    assert result.text == ("TesserACT 1.9.2 preflight: g_1.fq.gz + in/e_2.fq.gz\n"
                            "  OK     gzip                   'g_1.fq.gz' is complete\n"
                            "  FAIL   file                   'in/e_2.fq.gz' is empty\n"
                            "preflight: 1 failed, 0 warnings\n")

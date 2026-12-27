@@ -30,7 +30,7 @@ def report(call="none", circular=1, linear=0, spike=0, verdict="pass", version=T
         p2 += (', "organism_detect": {"mode": "report_only", "models": [{"name": "ecoli", "score": 0.98}], '
                '"best": "ecoli", "accepted": true, "call": "%s", "mixture": false}' % call)
     return ('{\n    "tool": "TesserACT",\n%s    "mode": "standard",\n    "p2": {%s},\n    "assembly": {\n'
-            '        "contigs": 3\n    }\n}\n' % ('    "version": "1.9.1b1",\n' if version else "", p2))
+            '        "contigs": 3\n    }\n}\n' % ('    "version": "1.9.2",\n' if version else "", p2))
 
 
 def fasta(records, width=60, eol="\n") -> str:
@@ -50,7 +50,7 @@ def make(folder, **files) -> str:
     content = {"contigs.fasta": fasta(CONTIGS), "report.json": report(), "assembly_graph.gfa": "H\tVN:Z:1.0\n",
                "p2_self_qa.tsv": SELF_QA % ("0.99871", "47.13", "0", "0"),
                "assembly.log": LOG % (3, "1,000", "23.9", 99),
-               "preflight.txt": "TesserACT 1.9.1b1 preflight: a + b\n  WARN   depth                  thin\n"
+               "preflight.txt": "TesserACT 1.9.2 preflight: a + b\n  WARN   depth                  thin\n"
                                 "preflight: 0 failed, 1 warnings\n"}
     content.update({name.replace("__", "."): value for name, value in files.items()})
     os.makedirs(str(folder), exist_ok=True)
@@ -65,7 +65,7 @@ def run(folder, wording="upstream", **options):
     options.setdefault("read1", "reads/s_R1.fastq.gz")
     options.setdefault("read2", "reads/s_R2.fastq.gz")
     options.setdefault("exit_code", 0)
-    options.setdefault("engine_version", "TesserACT 1.9.1b1")
+    options.setdefault("engine_version", "TesserACT 1.9.2")
     options.setdefault("shown_out", "assembly")
     return summarise(folder, wording=wording, **options)
 
@@ -100,7 +100,7 @@ def test_profile_values():
 
 
 def test_engine_version_line():
-    assert postflight.engine_version_line("TesserACT 1.9.1b1\nGiovanni Lorenzin, IOWA-BioTech\n") == "TesserACT 1.9.1b1"
+    assert postflight.engine_version_line("TesserACT 1.9.2\nGiovanni Lorenzin, IOWA-BioTech\n") == "TesserACT 1.9.2"
     assert postflight.engine_version_line(b"build info\r\nTesserACT 1.7.0 (windows)\r\nmore\r\n") == "TesserACT 1.7.0 (windows)"
     assert postflight.engine_version_line("no such word\n") == ""
     assert postflight.engine_version_line(b"") == ""
@@ -428,9 +428,9 @@ def test_summary_of_a_good_run_upstream(tmp_path):
     folder = make(tmp_path / "work" / "assembly")
     result = run(folder)
     assert result.text == (
-        "TesserACT 1.9.1b1 run summary\n"
+        "TesserACT 1.9.2 run summary\n"
         "  reads    reads/s_R1.fastq.gz + reads/s_R2.fastq.gz\n"
-        "  version  tesseract 1.9.1b1, engine TesserACT 1.9.1b1\n"
+        "  version  tesseract 1.9.2, engine TesserACT 1.9.2\n"
         "  settings standard (read-verified circles, library check, PhiX label, small-plasmid recovery, self-check)\n"
         "  preflight preflight: 0 failed, 1 warnings\n"
         "[vanilla assembly] assembly\n"
@@ -514,7 +514,7 @@ def test_windows_wording_of_a_good_run(tmp_path):
     folder = make(tmp_path, report__json=report(call="kpneumoniae"))
     upstream, windows = run(folder), run(folder, wording="windows")
     assert summarise(folder, read1="reads/s_R1.fastq.gz", read2="reads/s_R2.fastq.gz", exit_code=0,
-                     engine_version="TesserACT 1.9.1b1", shown_out="assembly").text == windows.text     # the default
+                     engine_version="TesserACT 1.9.2", shown_out="assembly").text == windows.text     # the default
     theirs, ours = upstream.text.split("\n"), windows.text.split("\n")
     assert len(theirs) == len(ours)
     assert [(a, b) for a, b in zip(theirs, ours) if a != b] == [
@@ -579,13 +579,13 @@ def test_missing_and_empty_files(tmp_path):
 def test_report_without_version_is_unreadable(tmp_path):
     assert line(run(make(tmp_path / "a", report__json=report(version=False))), "report.json").text == (
         "  FAIL   report.json            unreadable")
-    minimal = run(make(tmp_path / "b", report__json='{"version": "1.9.1b1"}\n', p2_self_qa__tsv=None))
+    minimal = run(make(tmp_path / "b", report__json='{"version": "1.9.2"}\n', p2_self_qa__tsv=None))
     assert names(minimal) == [("OK", "exit status"), ("OK", "scaffolds.fasta"), ("OK", "contigs.fasta"),
                               ("OK", "map-back")]
     not_json = run(make(tmp_path / "c", report__json='garbage "version" garbage'))
     assert not_json.fails == 0
     # the key with its quotes is looked for, nothing looser and nothing stricter
-    for text in ('{"tool_version": "1.9.1b1"}', '{"versions": ["1.9.1b1"]}', "{version: 1}", '{"Version": "1.9.1b1"}'):
+    for text in ('{"tool_version": "1.9.2"}', '{"versions": ["1.9.2"]}', "{version: 1}", '{"Version": "1.9.2"}'):
         assert line(run(make(tmp_path / "d", report__json=text)), "report.json").verdict == "FAIL", text
     split = run(make(tmp_path / "e", report__json='{"ver\nsion": 1}'))        # newlines are taken out first
     assert "report.json" not in [entry.name for entry in split.lines]
@@ -681,9 +681,48 @@ def test_circles_spike_in_and_library(tmp_path):
     assert line(spaced, "library").message.startswith("pair orientation check 'inward'")
 
 
+MOSAIC = ("[mosaic] mode=1 contigs=9 opened=8 rewritten=8 letters=8 left=8\n"
+          "[mosaic] written opened=2 rewritten=1 letters=14 scaffolds_parted=1 circles_opened=0 judged_again=3 written_n=0 seconds=0.8\n")
+LAYER = ("[second-layer] sum joins=9 links=9 agreed=9\n"
+         "[second-layer] mode=1 contigs=116 short_pieces=155 joins=3 links=5 through_short_pieces=1 letters=812 scaffold_gaps "
+         "closed=1 renewed=4 given_up=0 seconds asked=1.2 written=0.1%s\n")
+VIEW = "[graph-view] status=embedded data_bytes=812 bytes=175000 seconds=0.00\n"
+
+
+def late(folder, text, **more):
+    log = LOG % (3, "1,000", "23.9", 99)
+    result = run(make(folder, assembly__log=text + log, **more), wording="windows")
+    return [(entry.verdict, entry.name, entry.message) for entry in result.lines
+            if entry.name in ("one place", "second layer", "graph picture")]
+
+
+def test_what_the_late_steps_changed(tmp_path):
+    page = "<html></html>\n"
+    assert late(tmp_path / "a", MOSAIC + LAYER % "" + VIEW, report__html=page) == [
+        ("OK", "one place", "2 contigs opened where two parts of the genome met; 14 bases in 1 places corrected to their own copy"),
+        ("OK", "second layer", "3 joins between contig ends that were still open; 5 neighbours with an estimated distance in "
+                               "scaffolds.fasta, 4 of them known before"),
+        ("OK", "graph picture", "in report.html, drawn by the browser")]
+    # a log as an older engine writes it, and one of a run in which the steps had nothing to do
+    assert late(tmp_path / "b", "", report__html=page) == []
+    assert late(tmp_path / "c", LAYER % " idle=library guard") == [("OK", "second layer", "0 joins; not asked: library guard")]
+    assert late(tmp_path / "d", LAYER % " quiet=no place is sure enough") == [
+        ("OK", "second layer", "0 joins between contig ends that were still open: no place is sure enough")]
+    # the last line of a kind counts, and a trial that changes nothing (mode=2) is no change
+    twice = late(tmp_path / "e", LAYER % "" + LAYER.replace("joins=3", "joins=1") % "" + LAYER.replace("mode=1", "mode=2") % "")
+    assert [message[:7] for _, _, message in twice] == ["1 joins"]
+    assert late(tmp_path / "f", VIEW, report__html="") == late(tmp_path / "g", VIEW, report__html=None) == []
+    assert late(tmp_path / "h", '[graph-view] status=none reason="x"\n' + VIEW, report__html=page) == []
+
+
+def test_line_ends_of_windows_in_the_log_are_no_data(tmp_path):
+    text = (LAYER % " idle=library guard").replace("\n", "\r\n")
+    assert late(tmp_path / "a", text) == [("OK", "second layer", "0 joins; not asked: library guard")]
+
+
 def test_library_verdict_is_the_one_of_the_r2_block(tmp_path):
     def library(text):
-        result = run(make(tmp_path, report__json='{"version": "1.9.1b1", "p2": {%s}}' % text))
+        result = run(make(tmp_path, report__json='{"version": "1.9.2", "p2": {%s}}' % text))
         return [entry.message for entry in result.lines if entry.name == "library"]
 
     assert library('"x": {"verdict": "outward"}, "r2": {"enabled": 1, "verdict": "pass"}') == []
@@ -749,7 +788,7 @@ def test_the_preflight_line_is_the_last_line_of_preflight_txt(tmp_path):
 def test_paths_are_printed_as_given(tmp_path):
     folder = make(tmp_path / "Résultats [1]" / "assembly")
     result = summarise(folder, read1="C:\\Reads é\\s_R1.fastq.gz", read2="C:\\Reads é\\s_R2.fastq.gz", exit_code=0,
-                       engine_version="TesserACT 1.9.1b1", wording="upstream")
+                       engine_version="TesserACT 1.9.2", wording="upstream")
     lines = result.text.split("\n")
     assert lines[1] == "  reads    C:\\Reads é\\s_R1.fastq.gz + C:\\Reads é\\s_R2.fastq.gz"
     assert lines[5] == "[vanilla assembly] %s" % folder

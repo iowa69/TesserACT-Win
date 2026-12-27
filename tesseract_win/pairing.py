@@ -1451,7 +1451,7 @@ def estimate_disk_need(samples: Iterable[Sample], keep_trimmed: bool) -> int:
 # The deepest names known inside a sample folder (decision D1).
 # - The folder: where results.py parks the earlier result while a new one is swapped in.
 #   It is longer than "_in_progress" alone, "last_failed_attempt" and "new_result".
-# - The file: tesseract-asm 1.9.1b1 with the wrapper's profile writes it; the longest sits
+# - The file: tesseract-asm 1.9.2 with the wrapper's profile writes it; the longest sits
 #   in the kept first attempt of the retry for GC bias.
 # Kept as parts and joined when asked, so the separator is that of the running system.
 _DEEPEST_WORK_FOLDER = ("_in_progress", "replaced")

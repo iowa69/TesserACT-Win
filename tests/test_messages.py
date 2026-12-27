@@ -14,7 +14,7 @@ import sys
 
 import pytest
 
-from tesseract_win import branding, messages, readcheck
+from tesseract_win import branding, engine_proc, messages, readcheck
 from tesseract_win.engine_proc import Progress
 from tesseract_win.messages import Explained
 from tesseract_win.model import EndReason
@@ -323,6 +323,8 @@ def test_the_seven_steps_in_words():
         "Step 1 of 7: reading the reads"
     assert messages.step_text(Progress(step=7, total_steps=7, detail="writing output")) == \
         "Step 7 of 7: writing the results"
+    assert messages.step_text(Progress(step=7, total_steps=7, detail=engine_proc.ASSEMBLER_LATE_DETAIL)) == \
+        "Step 7 of 7: a second look at joins and open contig ends"
     assert messages.step_text(Progress(step=9, total_steps=9, detail="a new step")) == "Step 9 of 9: a new step"
     assert messages.step_text(Progress(fraction=0.5)) == ""
     assert "second attempt" in messages.step_text(Progress(step=2, total_steps=7), attempt="thin")

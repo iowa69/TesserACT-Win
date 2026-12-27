@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-"""The read check: the preflight of the bash ``tesseract`` 1.9.1b1 script, in Python.
+"""The read check: the preflight of the bash ``tesseract`` 1.9.2 script, in Python.
 
 ``check_reads`` gives the check lines, the counts and the text of ``preflight.txt`` that
 the script gives for the same pair of read files; ``check_input_pair`` is the subset that
@@ -244,7 +244,7 @@ class ReadStats:
 @dataclass(frozen=True)
 class ReadCheck:
     """The result of :func:`check_reads`."""
-    header: str                          #: ``TesserACT 1.9.1b1 preflight: R1 + R2``
+    header: str                          #: ``TesserACT 1.9.2 preflight: R1 + R2``
     lines: List[CheckLine]
     fails: int
     warns: int

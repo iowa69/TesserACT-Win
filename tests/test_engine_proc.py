@@ -715,12 +715,29 @@ def test_progress_of_the_assembler_banners():
     assert parse_progress("tesseract-asm", "[7/7] writing output\r") == Progress(7, 7, "writing output")
 
 
+def test_progress_of_the_late_steps():
+    """They come after "[7/7]" and can take minutes: the window must say what is going on."""
+    late = Progress(7, 7, engine_proc.ASSEMBLER_LATE_DETAIL)
+    assert parse_progress("tesseract-asm", "[late] the contigs before the late steps are in C:\\r\\contigs.first_layer.fasta "
+                                           "until these are done") == late
+    assert parse_progress("tesseract-asm", "[late] the contigs before the late steps are not on disk: cannot write x") == late
+    assert parse_progress("tesseract-asm", "[ring-proof] mode=1 claims=2 taken_back=0") == Progress(7, 7, "writing output")
+    for line in ("      out/run 1/contigs.fasta", "      C:\\r\\contigs.fasta  (116 contigs, split at 432 gap bases)"):
+        assert parse_progress("tesseract-asm", line) == Progress(7, 7, "writing output")
+    for line in ("[mosaic] mode=1 contigs=111 pairs=4830 places=6 opened=5 rewritten=0 letters=0 left=1 seconds=0.3",
+                 "[second-layer] mode=1 contigs=116 joins=0 links=0 seconds asked=1.2 written=0.1 idle=not enough memory",
+                 "[ring-proof] piece=3 length=5000 circular why=reads turn=99", "  k=99  [late] remark",
+                 "      out/scaffolds.fasta", "      out/thin_contigs.fasta"):
+        assert parse_progress("tesseract-asm", line) is None
+        assert last_error_line(line) == ""
+
+
 def test_progress_of_the_assembler_k_lines():
     graph = Progress(3, 7, "de Bruijn iterations", None, 55)
     counted = "  k=55  count 0.5s  distinct=444,869 solid=410,177 cutoff=2 peak=40.0"
     assert parse_progress("tesseract-asm", counted) == graph
     assert parse_progress("tesseract-asm", "  k=55  graph 0.4s    built   unitigs=8599  total=874523") == graph
-    # remarks of the engine are no progress: step 2 of 1.9.1b1 prints some with "k=21" as well
+    # remarks of the engine are no progress: step 2 prints some with "k=21" as well
     assert parse_progress("tesseract-asm", "  k=55  [carrygate] enabled=1 mode=1") is None
     assert parse_progress("tesseract-asm", "  k=21  [weak_kmer] mode=1 cutoff=2 vacant=995") is None
     assert parse_progress("tesseract-asm", "  k=127 simplify 0.0s    simplified").k == 127
@@ -797,7 +814,10 @@ def test_progress_read_from_a_real_assembly_log():
         progress = parse_progress("tesseract-asm", line)
         if progress is not None and (not seen or seen[-1] != progress):
             seen.append(progress)
-    assert [progress.step for progress in seen if progress.k is None] == [1, 2, 3, 4, 5, 6, 7]
+    assert [progress.step for progress in seen if progress.k is None] == [1, 2, 3, 4, 5, 6, 7, 7, 7]
+    assert [progress.detail for progress in seen if progress.step == 7] == [
+        "writing output", engine_proc.ASSEMBLER_LATE_DETAIL, engine_proc.ASSEMBLER_LAST_DETAIL]
+    assert last_error_line("\n".join(lines)) == ""
     assert [progress.k for progress in seen if progress.k is not None] == [21, 33, 55, 77, 87, 99]
     assert all(progress.step == 3 for progress in seen if progress.k is not None)
     assert all(progress.total_steps == 7 and progress.fraction is None for progress in seen)
@@ -856,7 +876,9 @@ def test_the_real_engines_run_and_report_progress(tmp_path, group):
                   "-o", "assembly", "-t", "2"],
                  tmp_path, group, env=environment, log_path=str(tmp_path / "assembly.log"), on_line=on_line)
     assert result.kind is ExitKind.OK, result.log_tail
-    assert [progress.step for progress in assembled if progress.k is None] == [1, 2, 3, 4, 5, 6, 7]
+    assert [progress.step for progress in assembled if progress.k is None] == [1, 2, 3, 4, 5, 6, 7, 7, 7]
+    assert [progress.detail for progress in assembled if progress.step == 7] == [
+        "writing output", engine_proc.ASSEMBLER_LATE_DETAIL, engine_proc.ASSEMBLER_LAST_DETAIL]
     sizes = [progress.k for progress in assembled if progress.k is not None]
     assert sizes == sorted(sizes) and len(sizes) >= 3
     assert (tmp_path / "assembly" / "contigs.fasta").stat().st_size > 50_000

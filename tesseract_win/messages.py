@@ -686,6 +686,9 @@ ASSEMBLY_STEPS = (
     "resolving repeats with the read pairs", "closing gaps", "polishing the sequence",
     "writing the results")
 
+#: What the assembler does inside its last step before it writes the results (``engine_proc``: "late steps").
+LATE_STEPS = "a second look at joins and open contig ends"
+
 THIN_DATA_RETRY = "Very little data: trying again with settings for thin data."
 GC_BIAS_RETRY = "GC-rich sequence was read more deeply: assembling again with settings for that."
 STARTING_TRIMMER = "Trimming: starting"
@@ -706,6 +709,8 @@ def step_text(progress: Any, *, attempt: str = "first") -> str:
     words = ASSEMBLY_STEPS[step - 1] if 1 <= step <= len(ASSEMBLY_STEPS) else (detail or "working")
     if step == 4 and detail.startswith("collecting contigs"):
         words = "collecting the contigs"                 # the engine's other step 4: the pairs are not used
+    if step == len(ASSEMBLY_STEPS) and detail == "late steps":
+        words = LATE_STEPS
     text = "Step %d of %d: %s" % (step, total, words)
     k = getattr(progress, "k", None)
     if k:

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
-"""After the engine: the second attempts and the postflight of bash ``tesseract`` 1.9.1b1.
+"""After the engine: the second attempts and the postflight of bash ``tesseract`` 1.9.2.
 
 ``assemble`` runs the engine as the script does: once, and then again where the script
 does it. ``thin_retry_needed`` decides whether an assembly that came out almost empty is
@@ -32,7 +32,7 @@ differs in these places only:
   advice to use a command line option;
 * F4  a failed engine is reported as ``N (see OUT/assembly.log)``. The script names
   ``OUT.log``, a file that does not exist;
-* F5  a CR at the end of a line of ``contigs.fasta`` or ``p2_self_qa.tsv`` is not data.
+* F5  a CR at the end of a line of ``contigs.fasta``, ``p2_self_qa.tsv`` or the log is not data.
   The engines are built to write LF, so this changes nothing unless a build gets that
   wrong; then the script's rule would call every contig line malformed.
 
@@ -44,9 +44,10 @@ Deliberate departures in both wordings (audit section 9, "fix deliberately"):
 Not ported, because the Windows edition has none of them: organism models
 (``--organism``), the read map-back with ``bwa`` or ``minimap2``, and the options
 ``--gc-robust``, ``--self-calibration``, ``--evaluate``, ``--graph-figure`` and
-``--ledger``. The first two stay at ``auto``, as when nobody gives them. The evaluation
-and the picture of the graph are ``auto`` too, which means off on a computer without a
-read mapper and without Plastr; neither changes ``contigs.fasta``.
+``--ledger``. The first three stay at ``auto``, as when nobody gives them; for the evaluation that
+means off on a computer without a read mapper, and it does not change ``contigs.fasta``.
+``--graph-figure`` is ``auto`` too: ``report.html`` shows the assembly graph, drawn by the browser that
+opens it. Only the separate file ``graph.svg`` (``on``) needs other programs.
 """
 
 from __future__ import annotations
@@ -76,7 +77,7 @@ PathLike = Union[str, "os.PathLike[str]"]
 
 # --------------------------------------------------------------------------- constants
 
-#: The profile of the wrapper: what ``tesseract`` 1.9.1b1 sets in the engine's environment on
+#: The profile of the wrapper: what ``tesseract`` 1.9.2 sets in the engine's environment on
 #: every run (verified circles, library check, PhiX label, end audit, lower-case tips,
 #: k-mer self-check, provenance, and depth normalisation that recovers high-copy plasmids).
 PROFILE_ENV: Tuple[Tuple[str, str], ...] = (
@@ -768,6 +769,52 @@ def _second_organism(folder: str, windows: bool) -> Optional[Tuple[int, float, s
         % (number, kb, _awk_number(values.get(b"thin_depth", b"")), _awk_number(values.get(b"main_depth", b""))))
 
 
+#: The numbers in the two summary lines of the late steps, as the script's ``sed`` takes them.
+_MOSAIC_COUNTS = re.compile(rb".* opened=([0-9]*) rewritten=([0-9]*) letters=([0-9]*) .*")
+_SECOND_LAYER_COUNTS = re.compile(rb".* joins=([0-9]*) links=([0-9]*) .* renewed=([0-9]*) .*")
+
+
+def _late_steps(folder: str, windows: bool) -> List[Tuple[str, str]]:
+    """What the steps behind the polishing changed, as ``(check, message)``; both are always ``OK``.
+
+    ``one place``: contigs that ran from one place of the genome into another. ``second layer``: contig
+    ends that were still open. Each is the last line of that kind in ``assembly.log``. A line that is not
+    built as expected is shown as it is, which is what ``sed`` does with it.
+    """
+    log = (_read(os.path.join(folder, "assembly.log")) or b"").split(b"\n")
+    if windows:
+        log = [line[:-1] if line.endswith(b"\r") else line for line in log]
+    found = []
+    mosaic = [line for line in log if line.startswith(b"[mosaic] written ")]
+    if mosaic:
+        found.append(("one place", _MOSAIC_COUNTS.sub(
+            rb"\1 contigs opened where two parts of the genome met; \3 bases in \2 places corrected to their own copy",
+            mosaic[-1], count=1)))
+    layer = [line for line in log if line.startswith(b"[second-layer] mode=1 ")]
+    if layer:
+        line = layer[-1]
+        if b" idle=" in line:
+            text = b"0 joins; not asked: " + line.split(b" idle=", 1)[1]
+        elif b" quiet=" in line:
+            text = b"0 joins between contig ends that were still open: " + line.split(b" quiet=", 1)[1]
+        else:
+            text = _SECOND_LAYER_COUNTS.sub(
+                rb"\1 joins between contig ends that were still open; \2 neighbours with an estimated distance in "
+                rb"scaffolds.fasta, \3 of them known before", line, count=1)
+        found.append(("second layer", text))
+    return [(name, _text(text)) for name, text in found]
+
+
+def _graph_in_report(folder: str) -> bool:
+    """The engine says that ``report.html`` carries the assembly graph, and the file is there."""
+    if not _non_empty(os.path.join(folder, "report.html")):
+        return False
+    for line in (_read(os.path.join(folder, "assembly.log")) or b"").split(b"\n"):
+        if line.startswith(b"[graph-view] status="):
+            return b"status=embedded" in line
+    return False
+
+
 def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[str], detected: str,
                   engine_args: Sequence[str], windows: bool,
                   ) -> Tuple[Optional[ContigStats], bool, RunFacts]:
@@ -857,6 +904,8 @@ def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[
         pf("OK", "circles", "%s replicons written circular (read-verified join), %s circle candidates failed "
                             "verification and were written linear" % (_text(circular), _text(linear or b"0")))
         facts = replace(facts, circular=int(circular), circles_failed=int(linear or b"0"))
+    for name, message in _late_steps(folder, windows):
+        pf("OK", name, message)
     spike = _first(rb'"spikein": *([0-9]*)', report)
     if spike and int(spike) > 0:
         pf("WARN", "spike-in", "%s PhiX record(s) labelled _spikein: remove them before submission" % _text(spike))
@@ -870,4 +919,6 @@ def _check_folder(pf, folder: str, shown: str, exit_code: int, genome: Optional[
         pf("OK", "map-back", _MAP_BACK["windows"] + (_MAP_BACK_COVERED if self_check else ""))
     else:
         pf("OK", "map-back", _MAP_BACK["upstream"])
+    if _graph_in_report(folder):
+        pf("OK", "graph picture", "in report.html, drawn by the browser")
     return st, True, facts
