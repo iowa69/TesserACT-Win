@@ -48,6 +48,13 @@ pins are in place and the Windows changes do not fit them yet. Fix what the list
 run the same command again. Exit status 2: the command could not start (wrong version,
 wrong folder, a pin missing from `versions.py`) and changed nothing.
 
+For TesserACT, add `--record-counts` to both. The scripted rewrite that makes every `long` 64 bits
+wide counts what it changed, and the build stops when a release gives other counts than those written
+down for it. With this option the command writes the counts of this source into
+`engines/win/tesseract/recipe.py`, shows them beside the old ones and lists the new lines to read.
+Without it, that is a line to add by hand. It is also what brings in a slightly newer state of a
+version that is already there.
+
 The command is safe to repeat, and safe to stop. Run again with the same source, it leaves
 the tree alone and compares it once more with the tree it replaced, so the list at the end
 is the whole list every time, not only what is left. Stopped half way, it finishes the
@@ -68,10 +75,11 @@ the source a `build` folder and built programs are left out.
 
 | The report says | What it means | What to do |
 |---|---|---|
-| `FAILED staging and the scripted Windows changes stopped` with `rule R1`/`R2` or `T1` | Upstream changed a line that the port rewrites. | Read the new code at that place. If Windows still needs the change, correct the exact text in `engines/win/tesseract/win_rules.py` (or `engines/win/scepter/transform.py`). If upstream fixed it themselves, remove the rule. |
+| `FAILED staging and the scripted Windows changes stopped` with `rule R1` to `R3` or `T1` | Upstream changed a line that the port rewrites. | Read the new code at that place. If Windows still needs the change, correct the exact text in `engines/win/tesseract/win_rules.py` (or `engines/win/scepter/transform.py`). If upstream fixed it themselves, remove the rule. |
 | `FAILED ...` with `guard G...` and a count | Something the port relies on appears more or less often: a new `/proc` or `/dev` path, a new pipe, a new call inside `util.cpp`, a new place that starts a program, maps memory, sets a variable of the environment or handles a signal (G11 to G17: the Windows stand-ins of these calls fail, or do nothing). | Read each new place the message lists. Cover it in the compatibility layer if Windows needs it, then correct the expected count in `win_rules.py`. |
 | `FAILED ...` scepter, `long` / `fseek` / `%ld` at a file and line | New code that assumes a 64-bit `long`, which is 32 bits on Windows. | If the line is safe, add it to the reviewed lines of `transform.py` with the reason; if not, add a transformation. |
-| `LLP64 rewrite ... changed ... but ... is pinned` or the item "record what the 64-bit rewrite found" | The number of `long` rewrites is new for this release. | Add the printed counts to `LLP64_EXPECTED` in `engines/win/tesseract/recipe.py`. A big jump means new arithmetic to read (audit `engine-port.md`, section 2). |
+| `LLP64 rewrite ... changed ... but ... is pinned` or the item "record what the 64-bit rewrite found" | The number of `long` rewrites is new for this release. | Run the command with `--record-counts`, or add the printed counts to `LLP64_EXPECTED` in `engines/win/tesseract/recipe.py`. A big jump means new arithmetic to read (audit `engine-port.md`, section 2). |
+| `FAILED ...` with `raw string literal` and a file and line | The rewrite of `long` leaves raw string literals (the drawing script of the report is one) as they are; this one has no end or holds a `%ld`. | Read it. A `%ld` in it is a format for a 32-bit number on Windows: ask upstream to write it as an ordinary string, or teach `llp64_transform.py`. |
 | `LOOK the tesseract script is not the one the Python port matches` | The bash script changed. The list names each section, shows the lines, and says which file of `tesseract_win/` follows that section. | Bring `readcheck.py` / `postflight.py` / `settings_map.py` in line, then replace the evidence as `tests/parity/README.md` says ("A new upstream release"). Until then `pytest -m parity` fails, on purpose. A change in the version line or in comments needs only the new evidence. |
 | `LOOK the Linux program imports C-library functions it did not import before` | A new dependency on the operating system or on the math library. | For each name: does MinGW-w64 have it, or must `ts_compat.h` supply it? For `exp`, `log`, `pow`, `sin`: Windows and Linux round the last digit differently, so a function whose result the engine compares or adds up needs its own version in `engines/win/tesseract/ts_math.cpp`, a line in the self-test and one in `tests/test_ts_math.py`. Then add the name to `engines/win/tesseract/libc_imports.txt`. |
 | `FAILED the changed source does not build on Linux` | A scripted change no longer fits, or new code uses a name the compatibility header redefines (`stat`, `environ`, `fclose`, `main` ...). | The compiler message names the line. Correct `engines/win/<engine>/`. |

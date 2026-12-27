@@ -34,6 +34,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -937,6 +938,50 @@ def test_update_for_real_then_again_then_back(project, tmp_path):
     assert tree_digest(upstream) == pinned and tree_digest(kept) == tree_digest(source)
     assert pins_of(project)["SCEPTER_VERSION"] == versions.SCEPTER_VERSION
     assert (project / "tesseract_win" / "versions.py").read_bytes() == (REPO / "tesseract_win" / "versions.py").read_bytes()
+
+
+def test_update_records_the_counts_of_a_slightly_newer_state_of_the_same_version(project, tmp_path):
+    """One command must do: the version is the same, one more ``long`` is in the source."""
+    source = tmp_path / "tesseract newer"
+    shutil.copytree(ENGINES / "tesseract" / "upstream", source)
+    header = source / "src" / "steady_sort.h"
+    header.write_text(header.read_text(encoding="utf-8") + "\ninline long oneMore() { return 1; }\n",
+                      encoding="utf-8", newline="\n")
+    recipe = project / "engines" / "win" / "tesseract" / "recipe.py"
+    before = recipe.read_text(encoding="utf-8")
+
+    def go(*more):
+        done = subprocess.run([sys.executable, str(project / "engines" / "update.py"), "tesseract", "--from", str(source),
+                               "--version", versions.TESSERACT_VERSION, "--commit", NEW_COMMIT, "--skip-build", *more],
+                              cwd=str(project), env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, encoding="utf-8")
+        return done.returncode, done.stdout
+
+    status, out = go()
+    assert status == 1 and "is pinned in recipe.py" in out and recipe.read_text(encoding="utf-8") == before
+    status, out = go("--record-counts")
+    assert status == 0, out
+    assert "LOOK    the counts of the 64-bit rewrite were written down for %s" % versions.TESSERACT_VERSION in out
+    assert "src/steady_sort.h: inline long oneMore() { return 1; }" in out
+    after = recipe.read_text(encoding="utf-8")
+    changed = [(a, b) for a, b in zip(before.splitlines(), after.splitlines()) if a != b]
+    assert len(before.splitlines()) == len(after.splitlines()) and len(changed) == 1
+    old, new = (dict(re.findall(r'"(\w+)": (\d+)', line)) for line in changed[0])
+    assert int(new["type"]) == int(old["type"]) + 1
+    assert pins_of(project)["TESSERACT_COMMIT"] == NEW_COMMIT
+    status, out = go("--record-counts")                                    # a repeat, and the usual command, are content now
+    assert status == 0 and "are those written down" in out and recipe.read_text(encoding="utf-8") == after
+    assert go()[0] == 0
+
+
+def test_update_writes_down_the_counts_of_a_new_release(tmp_path):
+    recipe = tmp_path / update.ENGINES["tesseract"]["recipe"]
+    recipe.parent.mkdir(parents=True)
+    text = (REPO / update.ENGINES["tesseract"]["recipe"]).read_text(encoding="utf-8")
+    recipe.write_text(text, encoding="utf-8", newline="\n")
+    update.record_counts(tmp_path, "9.9.9", {"files": 1, "type": 2, "func": 3, "literal": 4, "format": 5})
+    added = '    "9.9.9": {"files": 1, "type": 2, "func": 3, "literal": 4, "format": 5},\n'
+    assert recipe.read_text(encoding="utf-8") == text.replace("\n}\n\n#: C-library symbols", "\n" + added + "}\n\n#: C-library symbols")
 
 
 def test_update_after_a_failed_guard_the_same_command_still_gives_the_whole_list(project, tmp_path):

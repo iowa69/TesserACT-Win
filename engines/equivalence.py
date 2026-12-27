@@ -80,7 +80,7 @@ QUALITY_TRIM_FLAGS = ["--no-color", "--no-summary", "--verbose",
 #: and of their folder), and the flags.
 TRIMMINGS = (("trimmed", "trim", "trimming", TRIM_FLAGS),
              ("quality", "quality_trim", "quality_trimming", QUALITY_TRIM_FLAGS))
-#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.1b1, "PROFILE").
+#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.2, "PROFILE").
 PROFILE = {
     "TESSERACT_P2_LIBGUARD": "1", "TESSERACT_P2_CIRC": "verify", "TESSERACT_P2_SPIKEIN": "1",
     "TESSERACT_P2_ENDS": "1", "TESSERACT_P2_TIPS_LOWERCASE": "1", "TESSERACT_P2_SELF_QA": "1",

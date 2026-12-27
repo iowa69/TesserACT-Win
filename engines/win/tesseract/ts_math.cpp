@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 IOWA-BioTech - Giovanni Lorenzin
 //
-// ts_math.cpp -- exp, exp2, log, log2, log10, log1p, expm1, pow, erfc, lgamma and logf for Windows,
+// ts_math.cpp -- exp, exp2, log, log2, log10, log1p, expm1, pow, erfc, lgamma, logf, expf for Windows,
 // with the same result as on Linux down to the last digit.
 //
 // Why: these functions are not exact. The C library of Windows (ucrtbase.dll), the one of MinGW-w64
@@ -154,6 +154,7 @@ double pow(double x, double y) { return hasFused() ? fused::pow(x, y) : plain::p
 double erfc(double x) { return hasFused() ? fused::erfc(x) : plain::erfc(x); }
 double lgamma(double x) { return hasFused() ? fused::lgamma(x) : plain::lgamma(x); }
 float logf(float x) { return hasFused() ? fused::logf(x) : plain::logf(x); }
+float expf(float x) { return hasFused() ? fused::expf(x) : plain::expf(x); }
 
 }  // namespace ts_math
 
@@ -170,5 +171,6 @@ double pow(double x, double y) { return ts_math::pow(x, y); }
 double erfc(double x) { return ts_math::erfc(x); }
 double lgamma(double x) { return ts_math::lgamma(x); }
 float logf(float x) { return ts_math::logf(x); }
+float expf(float x) { return ts_math::expf(x); }
 }  // extern "C"
 #endif

@@ -6,6 +6,9 @@
     python engines/update.py tesseract --from PATH_OR_TARBALL --version 1.7.0 --commit SHA [--dry-run]
     python engines/update.py scepter   --from PATH_OR_TARBALL --version 1.2.0 --commit SHA [--dry-run]
 
+For TesserACT, ``--record-counts`` also writes down what the 64-bit rewrite found, which is otherwise
+a line to add by hand (and a stop, when another state of the same version is brought in).
+
 ``--from`` is a folder or an archive (.tar.gz, .tgz, .tar, .zip) holding the release's
 source. Nothing is ever downloaded. The command
 
@@ -495,6 +498,41 @@ def load_recipe(root: Path, name: str):
     return module
 
 
+RECIPE_COUNTS = re.compile(r"^LLP64_EXPECTED = \{\n(?P<entries>(?:    .*\n)*?)\}\n", re.M)
+
+
+def record_counts(root: Path, version: str, counts: Dict[str, int]) -> None:
+    """Pin ``counts`` for ``version`` in LLP64_EXPECTED of recipe.py; the other releases stay as they are."""
+    path = root / ENGINES["tesseract"]["recipe"]
+    text = path.read_text(encoding="utf-8")
+    found = RECIPE_COUNTS.search(text)
+    if found is None:
+        raise Stop("LLP64_EXPECTED in %s is not written as this command knows it: add the counts by hand" % path)
+    line = '    "%s": {%s},' % (version, ", ".join('"%s": %d' % (key, counts[key])
+                                                  for key in ("files", "type", "func", "literal", "format")))
+    entries = found.group("entries").splitlines()
+    places = [i for i, entry in enumerate(entries) if entry.startswith('    "%s": ' % version)]
+    if places:
+        entries[places[0]] = line
+    else:
+        entries.append(line)
+    text = text[:found.start("entries")] + "\n".join(entries) + "\n" + text[found.end("entries"):]
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
+def new_long_lines(old: Path, new: Path) -> List[str]:
+    """The lines with the word ``long`` that only the new sources have, as "file: line"."""
+    word = re.compile(r"\blong\b")
+    before = _read_sources(old, ("src/*.cpp", "src/*.h", "src/*.inc"))
+    found = []
+    for name, text in sorted(_read_sources(new, ("src/*.cpp", "src/*.h", "src/*.inc")).items()):
+        known = set(before.get(name, "").splitlines())
+        found.extend("%s: %s" % (name, line.strip()) for line in text.splitlines()
+                     if word.search(line) and line not in known and not line.lstrip().startswith("//"))
+    return found
+
+
 def describe_stage(name: str, counts: dict) -> str:
     if name == "tesseract":
         llp = counts.get("llp64", {})
@@ -528,7 +566,8 @@ class Report:
         return any(verdict == "FAILED" for verdict, _ in self.checks)
 
 
-def apply(root: Path, name: str, source: Path, version: str, commit: str, *, skip_build: bool, jobs: int) -> int:
+def apply(root: Path, name: str, source: Path, version: str, commit: str, *, skip_build: bool, jobs: int,
+          record: bool = False) -> int:
     """Bring ``source`` in as the upstream tree of engine ``name`` inside the project at ``root``."""
     engine = ENGINES[name]
     title = engine["title"]
@@ -644,14 +683,32 @@ def apply(root: Path, name: str, source: Path, version: str, commit: str, *, ski
         report.check("FAILED", "the build recipe %s cannot be loaded: %s" % (engine["recipe"], exc))
         buildlib = None
     if recipe is not None:
+        pinned = getattr(recipe, "LLP64_EXPECTED", {}).get(version)
+        if record:
+            recipe.LLP64_EXPECTED.pop(version, None)            # so that staging counts and does not compare
         try:
             counts = recipe.stage(upstream, staged, "linux")
             staged_ok = True
             report.check("ok", "staging and the scripted Windows changes: " + describe_stage(name, counts))
-            if name == "tesseract" and not counts.get("llp64_pinned", True):
+            if record and counts["llp64"] == pinned:
+                report.check("ok", "the counts of the 64-bit rewrite are those written down for %s" % version)
+            elif record:
+                record_counts(root, version, counts["llp64"])
+                recipe.LLP64_EXPECTED[version] = counts["llp64"]
+                report.check("LOOK", "the counts of the 64-bit rewrite were written down for %s in %s: %s (before: %s)"
+                             % (version, engine["recipe"], json.dumps(counts["llp64"], sort_keys=True),
+                                json.dumps(pinned, sort_keys=True)))
+                lines = new_long_lines(compared, upstream) if compared is not None else []
+                if lines:
+                    report.todo.append("read the new code that uses 'long' (32 bits on Windows until the rewrite makes "
+                                       "it 64; docs/superpowers/audits/engine-port.md, section 2):\n%s%s"
+                                       % ("\n".join("       " + line[:150] for line in lines[:12]),
+                                          "\n       and %d more" % (len(lines) - 12) if len(lines) > 12 else ""))
+            elif name == "tesseract" and not counts.get("llp64_pinned", True):
                 report.todo.append(
                     "record what the 64-bit rewrite found in this release, so that the build stops if it ever "
-                    "finds something else: add  \"%s\": %s  to LLP64_EXPECTED in engines/win/tesseract/recipe.py "
+                    "finds something else: run this command again with --record-counts, or add  \"%s\": %s  to "
+                    "LLP64_EXPECTED in engines/win/tesseract/recipe.py "
                     "(the release before: %s). A large change in these counts means new code that uses 'long': "
                     "read docs/superpowers/audits/engine-port.md, section 2"
                     % (version, json.dumps(counts["llp64"], sort_keys=True),
@@ -772,6 +829,8 @@ def dry_run(args, source: Path) -> int:
                    "--version", args.version, "--commit", args.commit, "--jobs", str(args.jobs), "--in-copy"]
         if args.skip_build:
             command.append("--skip-build")
+        if args.record_counts:
+            command.append("--record-counts")
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         status = subprocess.run(command, env=env).returncode
         after = (tree_files(REPO / engine["upstream"]), sha256_file(REPO / VERSIONS_FILE))
@@ -794,9 +853,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--commit", required=True, help="the full commit of the release (40 characters)")
     parser.add_argument("--dry-run", action="store_true", help="work on a temporary copy; change nothing")
     parser.add_argument("--skip-build", action="store_true", help="do not build the changed source on Linux")
+    parser.add_argument("--record-counts", action="store_true",
+                        help="TesserACT: write down what the 64-bit rewrite found in this source, and show it")
     parser.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 1)))
     parser.add_argument("--in-copy", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.record_counts and args.engine != "tesseract":
+        parser.error("--record-counts is for tesseract")
 
     args.commit = args.commit.strip().lower()
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
@@ -817,7 +880,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.dry_run and not args.in_copy:
                 return dry_run(args, source)
             return apply(REPO, args.engine, source, args.version, args.commit,
-                         skip_build=args.skip_build, jobs=args.jobs)
+                         skip_build=args.skip_build, jobs=args.jobs, record=args.record_counts)
     except Stop as exc:
         sys.stderr.write("update: %s\n" % exc)
         return 2

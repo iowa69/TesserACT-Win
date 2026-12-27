@@ -197,3 +197,9 @@ posix_spawnattr_destroy
 posix_spawnattr_init
 posix_spawnattr_setflags
 posix_spawnattr_setpgroup
+#
+# --- new with TesserACT 1.9.2, 2 symbols, each looked at
+# text of any length for the lines of the second layer (second_layer_say.h); mingw-w64's own one
+__vsnprintf_chk
+# std::exp of a float in second_layer_odds.cpp, where it weighs joins: supplied by ts_math.cpp
+expf

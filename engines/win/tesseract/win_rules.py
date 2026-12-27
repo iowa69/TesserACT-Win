@@ -36,8 +36,13 @@ RULES = [
      'TS_COMPAT_CMDLINE_STREAM(f);', 1),
     # ... and hashes the running program through /proc/self/exe.
     ("R2", "src/p2_provenance.cpp",
-     'digestFile("binary", "/proc/self/exe", false)',
-     'digestFile("binary", TS_COMPAT_SELF_EXE, false)', 1),
+     'return "/proc/self/exe";',
+     'return TS_COMPAT_SELF_EXE;', 1),
+    # "printf" in this attribute means the formats of Microsoft's C library when MinGW-w64 compiles, and those have
+    # no %zu. The text itself is made by mingw-w64's own vsnprintf, which writes what the GNU C library writes.
+    ("R3", "src/second_layer_say.h",
+     "__attribute__((format(printf, 1, 2)))",
+     "__attribute__((format(gnu_printf, 1, 2)))", 1),
 ]
 
 #: Every engine source and header except the developer fork batch, which is not built for Windows.
@@ -79,7 +84,8 @@ GUARDS = [
      "that and nothing else"),
     ("G13", ENGINE, "setenv(", 1,
      "rules.cpp sets the rules of the release at the start of main(), before any thread exists"),
-    ("G14", ENGINE, "fcntl(", 1,
+    # 1.9.2: the second one stands under F_SETNOSIGPIPE, which only macOS has.
+    ("G14", ENGINE, "fcntl(", 2,
      "the stand-in of ts_compat.h does nothing: it is only asked for close-on-exec on the pipes of the mapper"),
     ("G15", ENGINE, "waitpid(", 3,
      "the stand-in in include/sys/wait.h always says that there is no child process: true while G11 holds"),
@@ -87,6 +93,8 @@ GUARDS = [
      "signals are blocked only around the pipe that feeds the mapper, which Windows never starts"),
     ("G17", ENGINE, "sigaction(", 3,
      "signals are caught only while the drawing command runs, which Windows never starts"),
+    ("G18", ENGINE, "format(printf", 0,
+     "a function whose formats the compiler checks must name gnu_printf (rule R3), or its %zu does not compile for Windows"),
 ]
 
 

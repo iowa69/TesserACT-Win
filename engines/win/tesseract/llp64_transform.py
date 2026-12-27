@@ -8,8 +8,8 @@ the transformed tree on Windows equal to those of the pristine tree on Linux, fo
 engine owns, including code a future release adds. On Linux it changes no behaviour (`long` and
 `long long` are both 64 bits there), which the Linux build of the transformed tree proves.
 
-Mechanical, re-runnable, idempotent. Applied to C++ sources (src/*.cpp, src/*.h, tests/*.cpp,
-tests/*.h). Never run it on the compatibility layer itself: that code needs the real Win32 LONG.
+Mechanical, re-runnable, idempotent. Applied to C++ sources (src/*.cpp, src/*.h, src/*.inc,
+tests/*.cpp, tests/*.h). Never run it on the compatibility layer itself: that code needs the real Win32 LONG.
 
   code (outside comments and string/char literals)
     long                 -> long long               (not `long long`, not `long double`; this also
@@ -25,12 +25,15 @@ tests/*.h). Never run it on the compatibility layer itself: that code needs the 
   string literals
     %ld %lu %li %lx %lX %lo (with any flags, width, precision) -> %lld ...  (printf and scanf formats;
                                                      "%%ld" is a percent sign and the letters "ld")
+  raw string literals (R"JS(...)JS")
+    left exactly as they are: they hold text in another language, the script of the report page. One with
+    a %ld in it could be a printf format all the same and is refused, for a person to look at.
 
 Not rewritten, because nothing lexical can decide them: a function of the list above used without
 being called (`&std::strtol`), and `ftell`/`fseek`, whose offsets stay 32 bits on Windows.
 
 As a module:  transform(text) -> (new_text, [n_type, n_func, n_literal, n_format])
-              raises ValueError on a raw string literal, which the tokenizer does not understand.
+              raises ValueError on a raw string literal that has no end or holds a %ld.
 As a script:  llp64_transform.py [--check] FILE...
               prints one line per changed file; with --check nothing is written and the exit
               status is 1 if anything would change.
@@ -50,11 +53,11 @@ NAMES = {"LONG_MAX": "LLONG_MAX", "LONG_MIN": "LLONG_MIN", "ULONG_MAX": "ULLONG_
 
 # Comments, literals and numbers. A number is a token of its own so that the digit separators of
 # 1'000'000 are not taken for the quotes of a character literal (which would hide the code between
-# them). A raw string is recognised only to be refused.
+# them). A raw string ends at `)delimiter"` and nowhere before; quotes and backslashes in it mean nothing.
 TOKEN = re.compile(
     r'(?P<lc>//[^\n]*)'
     r'|(?P<bc>/\*.*?\*/)'
-    r'|(?P<raw>(?<!\w)(?:u8|[uUL])?R"[^\s()\\"]{0,16}\()'
+    r'|(?P<raw>(?<!\w)(?:u8|[uUL])?R"(?P<delim>[^\s()\\"]{0,16})\((?:(?P<rawbody>.*?)\)(?P=delim)")?)'
     r'|(?P<str>"(?:\\.|[^"\\\n])*")'
     r"|(?P<chr>'(?:\\.|[^'\\\n])+')"
     r"|(?P<num>(?<![\w.])\.?\d(?:[eEpP][-+]|'\w|[\w.])*)",
@@ -86,11 +89,17 @@ def _tokens(text):
     for m in TOKEN.finditer(text):
         out.append(text[pos:m.start()])
         body = m.group(0)
-        kind = m.lastgroup
+        kind = "raw" if m.group("raw") is not None else m.lastgroup
         if kind == "raw":
+            inside = m.group("rawbody")
             line = text.count("\n", 0, m.start()) + 1
-            raise ValueError("raw string literal found at line %d: extend the tokenizer before transforming" % line)
-        if kind in ("str", "chr"):
+            if inside is None:
+                raise ValueError("raw string literal without an end at line %d" % line)
+            if any(f.group(1) is not None for f in RE_FMT.finditer(inside)):
+                raise ValueError("raw string literal with a %%ld format at line %d: look at it, and extend the rewrite if "
+                                 "it is one" % line)
+            out.append(re.sub(r'[^\n]', ' ', body))
+        elif kind in ("str", "chr"):
             quote = body[0]
             out.append(quote + re.sub(r'[^\n]', ' ', body[1:-1]) + quote)
             if kind == "str":

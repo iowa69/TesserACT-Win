@@ -28,6 +28,7 @@ double pow(double, double);
 double erfc(double);
 double lgamma(double);
 float logf(float);
+float expf(float);
 }  // namespace plain
 }  // namespace ts_math
 
@@ -116,12 +117,15 @@ int main(int argc, char** argv) {
     COMPARE(expm1, false)
     COMPARE(erfc, false)
     COMPARE(lgamma, true)
-    {
-        float (*volatile library)(float) = ::logf;
-        float (*volatile ours)(float) = plain ? ts_math::plain::logf : ts_math::logf;
-        compare("logf", [&](double x) { return static_cast<double>(library(static_cast<float>(x))); },
-                [&](double x) { return static_cast<double>(ours(static_cast<float>(x))); }, n);
+#define COMPARE_FLOAT(name)                                                                               \
+    {                                                                                                     \
+        float (*volatile library)(float) = ::name;                                                        \
+        float (*volatile ours)(float) = plain ? ts_math::plain::name : ts_math::name;                     \
+        compare(#name, [&](double x) { return static_cast<double>(library(static_cast<float>(x))); },     \
+                [&](double x) { return static_cast<double>(ours(static_cast<float>(x))); }, n);           \
     }
+    COMPARE_FLOAT(logf)
+    COMPARE_FLOAT(expf)
     double (*volatile library)(double, double) = ::pow;
     double (*volatile ours)(double, double) = plain ? ts_math::plain::pow : ts_math::pow;
     long asked = 0, different = 0;

@@ -4,7 +4,7 @@
 // ts_math_body.h -- the functions of ts_math.cpp. That file includes this one twice: once for
 // processors with fused multiply-add (TS_MATH_FUSED 1) and once for those without (0).
 //
-//   exp exp2 log log2 pow logf   Copyright (c) 2017-2018, Arm Limited. MIT licence.
+//   exp exp2 log log2 pow logf expf   Copyright (c) 2017-2018, Arm Limited. MIT licence.
 //                                After the copy in musl 1.2.5, src/math.
 //   log10 log1p expm1 erfc lgamma   Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
 //                                Developed at SunSoft, a Sun Microsystems, Inc. business.
@@ -208,6 +208,22 @@ float logf(float x) {
     const double r2 = r * r;
     const double y = MA(A[0], r2, MA(A[1], r, A[2]));
     return static_cast<float>(MA(y, r2, y0 + r));
+}
+
+float expf(float x) {
+    const uint32_t size = bitsf(x) & 0x7fffffffu;
+    if (size >= 0x42b00000u) {                          // 88 or more, or not a number
+        if (bitsf(x) == 0xff800000u) return 0.0f;
+        if (size >= 0x7f800000u) return x + x;
+        if (x > 0x1.62e42ep6f) return static_cast<float>(kInf);
+        if (x < -0x1.9fe368p6f) return 0.0f;
+    }
+    const double xd = static_cast<double>(x), shifted = MA(kExpfInvLn2N, xd, kExpfShift);
+    const uint64_t ki = bits(shifted);
+    const double r = MA(kExpfInvLn2N, xd, -(shifted - kExpfShift));
+    const double s = fromBits(kExpfTab[ki % 32] + (ki << 47));
+    const double* const C = kExpfPoly;
+    return static_cast<float>(MA(MA(C[0], r, C[1]), r * r, MA(C[2], r, 1.0)) * s);
 }
 
 // ------------------------------------------------------------------------------------------- Arm: pow

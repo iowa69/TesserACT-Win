@@ -251,8 +251,9 @@ void probeMath() {
     {
         double (*volatile called)(double, double) = ::pow;
         float (*volatile calledf)(float) = ::logf;
+        float (*volatile callede)(float) = ::expf;
         Numbers numbers;
-        Digest powers, floats, widths, sines;
+        Digest powers, floats, raised, widths, sines;
         for (int i = 0; i < 200000; ++i) {
             const double x = i % 3 == 0 ? 10.0 : numbers.argument(i % 6);
             const double e = i % 2 == 0 ? static_cast<double>(static_cast<int>(numbers.next() % 80) - 40)
@@ -263,6 +264,9 @@ void probeMath() {
             const float s = static_cast<float>(x), z = calledf(s), own = ts_math::logf(s);
             floats.add(static_cast<double>(z));
             if (std::memcmp(&z, &own, sizeof z) != 0) ++gMathDifference;
+            const float t = static_cast<float>(numbers.argument(i % 8)), u = callede(t), ours = ts_math::expf(t);
+            raised.add(static_cast<double>(u));
+            if (std::memcmp(&u, &ours, sizeof u) != 0) ++gMathDifference;
             // cbrt and sin come from each system's library: their use in the engine is compared
             // (src/gap_posterior.cpp, src/om2_alloc.cpp).
             widths.add(static_cast<uint64_t>(std::sqrt(numbers.argument(2)) / std::cbrt(numbers.argument(2))));
@@ -270,6 +274,7 @@ void probeMath() {
         for (int i = 0; i < 64; ++i) sines.add(static_cast<uint64_t>(std::fabs(std::sin(static_cast<double>(i + 1))) * 4294967296.0));
         probe("math_pow", powers.text(), true);
         probe("math_logf", floats.text(), true);
+        probe("math_expf", raised.text(), true);
         probe("math_cbrt_width", widths.text(), true);
         probe("math_sin_md5", sines.text(), true);
     }

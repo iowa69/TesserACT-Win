@@ -21,6 +21,7 @@ double pow(double x, double y);
 double erfc(double x);
 double lgamma(double x);
 float logf(float x);
+float expf(float x);
 
 }  // namespace ts_math
 

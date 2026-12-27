@@ -128,7 +128,7 @@ def test_staging_leaves_upstream_untouched_and_is_idempotent(recipe, tmp_path):
     assert buildlib.tree_sha256(UPSTREAM) == before, "staging wrote to the pristine upstream tree"
 
     assert counts["version"] == versions.TESSERACT_VERSION
-    assert counts["rules"] == {"R1": "applied", "R2": "applied"}
+    assert counts["rules"] == {"R1": "applied", "R2": "applied", "R3": "applied"}
     assert counts["llp64"]["files"] > 0 and counts["llp64"]["type"] > 0
     assert counts["llp64_pinned"] and counts["llp64"] == recipe.LLP64_EXPECTED[versions.TESSERACT_VERSION]
     first = buildlib.tree_sha256(staged)
@@ -137,7 +137,7 @@ def test_staging_leaves_upstream_untouched_and_is_idempotent(recipe, tmp_path):
     # A second application changes nothing and does not fail.
     again = recipe.transform(staged)
     assert buildlib.tree_sha256(staged) == first
-    assert again["rules"] == {"R1": "already applied", "R2": "already applied"}
+    assert again["rules"] == {"R1": "already applied", "R2": "already applied", "R3": "already applied"}
     assert again["llp64"] == {"files": 0, "type": 0, "func": 0, "literal": 0, "format": 0}
     assert again["guards"] == counts["guards"]
     assert buildlib.tree_sha256(UPSTREAM) == before
@@ -158,10 +158,11 @@ def test_staging_changes_only_engine_and_test_sources(recipe, tmp_path):
     assert only_one == [], "staging added or removed files"
     assert all(f.startswith(("src/", "tests/")) and f.endswith((".cpp", ".h")) for f in differing), differing
     assert "src/p2_provenance.cpp" in differing
-    assert len(differing) == counts["llp64"]["files"] + 1       # p2_provenance.cpp has no `long`
+    # two files have no `long`: the rules alone change them
+    assert "src/second_layer_say.h" in differing and len(differing) == counts["llp64"]["files"] + 2
     provenance = (staged / "src" / "p2_provenance.cpp").read_text(encoding="utf-8")
     assert "TS_COMPAT_CMDLINE_STREAM(f);" in provenance
-    assert 'digestFile("binary", TS_COMPAT_SELF_EXE, false)' in provenance
+    assert "return TS_COMPAT_SELF_EXE;" in provenance
     assert "/proc/" not in provenance
     # dev_fork_batch.cpp stays in the tree: the upstream test source scan reads it.
     assert (staged / "src" / "dev_fork_batch.cpp").is_file()
@@ -169,12 +170,13 @@ def test_staging_changes_only_engine_and_test_sources(recipe, tmp_path):
 
 def _mutations():
     cmdline = 'std::ifstream f("/proc/self/cmdline", std::ios::binary);'
-    exe = 'digestFile("binary", "/proc/self/exe", false)'
+    exe = 'return "/proc/self/exe";'
     return [
         ("R1", "src/p2_provenance.cpp", lambda t: t.replace(cmdline, 'std::ifstream f("/proc/self/cmdline");')),
         ("R1", "src/p2_provenance.cpp", lambda t: t.replace(cmdline, cmdline + "\n    " + cmdline.replace(" f(", " g("))
          .replace(cmdline.replace(" f(", " g("), cmdline)),
-        ("R2", "src/p2_provenance.cpp", lambda t: t.replace(exe, 'digestFile("binary", selfPath(), false)')),
+        ("R2", "src/p2_provenance.cpp", lambda t: t.replace(exe, "return selfPath();")),
+        ("R3", "src/second_layer_say.h", lambda t: t.replace("format(printf, 1, 2)", "format(printf, 2, 3)")),
         ("G1", "src/util.cpp", lambda t: t.replace("long long currentMemoryBytes() {", "long long residentBytes() {")),
         ("G3", "src/util.cpp", lambda t: t.replace("long long peakMemoryBytes() {", "long long peakMemoryBytes()\n{")),
         ("G4", "src/seqio.cpp", lambda t: t + '\nstatic const char* kMaps = "/proc/self/maps";\n'),
@@ -192,8 +194,9 @@ def _mutations():
         ("G15", "src/gfa.cpp", lambda t: t + '\nstatic int reap() { return waitpid(-1, 0, 0); }\n'),
         ("G16", "src/gfa.cpp", lambda t: t + '\nstatic void hold() { pthread_sigmask(0, 0, 0); }\n'),
         ("G17", "src/gfa.cpp", lambda t: t + '\nstatic void trap() { sigaction(2, 0, 0); }\n'),
+        ("G18", "src/gfa.cpp", lambda t: t + '\n__attribute__((format(printf, 1, 2))) static void say(const char*, ...);\n'),
         ("LLP64", "src/gfa.cpp", lambda t: t + "\nstatic long gExtraCounter = 0;\n"),
-        ("raw string", "src/gfa.cpp", lambda t: t + '\nstatic const char* kText = R"(long)";\n'),
+        ("raw string", "src/gfa.cpp", lambda t: t + '\nstatic const char* kText = R"(%ld bases)";\n'),
     ]
 
 
@@ -233,10 +236,10 @@ def test_staging_with_spaces_accents_brackets_and_non_latin_names(recipe, tmp_pa
     upstream = copy_of_upstream(tmp_path / "üp [1] stream (v2)")
     odd = tmp_path / "st age é [x] 漢字" / "stage [2]"
     counts = recipe.stage(upstream, odd, "windows")
-    assert counts["rules"] == {"R1": "applied", "R2": "applied"} and counts["guards"]["G1"] == 1
+    assert counts["rules"] == {"R1": "applied", "R2": "applied", "R3": "applied"} and counts["guards"]["G1"] == 1
     assert buildlib.tree_sha256(odd) == buildlib.tree_sha256(plain)
     again = recipe.win_rules.apply(odd)
-    assert again["rules"] == {"R1": "already applied", "R2": "already applied"}
+    assert again["rules"] == {"R1": "already applied", "R2": "already applied", "R3": "already applied"}
     assert again["guards"] == counts["guards"]
 
 
@@ -254,7 +257,7 @@ def test_staging_a_read_only_upstream_twice(recipe, tmp_path):
         staged = tmp_path / "stage"
         first = recipe.stage(upstream, staged, "linux")
         second = recipe.stage(upstream, staged, "linux")
-        assert first == second and first["rules"] == {"R1": "applied", "R2": "applied"}
+        assert first == second and first["rules"] == {"R1": "applied", "R2": "applied", "R3": "applied"}
         assert buildlib.tree_sha256(upstream) == before
         assert stat.S_IMODE((upstream / "src" / "util.cpp").stat().st_mode) == 0o444, "upstream keeps its permissions"
         assert (staged / "src" / "util.cpp").stat().st_mode & stat.S_IWUSR
@@ -695,19 +698,24 @@ def test_llp64_rewrite(recipe, source, expected):
     assert again == new and sum(counts_again) == 0, "not idempotent"
 
 
-def test_llp64_rewrite_refuses_raw_strings(recipe):
-    with pytest.raises(ValueError):
-        recipe.llp64_transform.transform('const char* t = R"(%ld long)";')
-
-
-@pytest.mark.parametrize("source", [
-    'auto t = R"x(long)x";', 'auto t = u8R"(a "quoted" long)";', 'auto t = LR"(long)";',
-    'int a;\nauto t = R"(first line\nlong second line)";\nlong b;',
+@pytest.mark.parametrize("raw", [
+    'R"x(long)x"', 'u8R"(a "quoted" long)"', 'LR"(long)"', 'R"()"', 'R"(5L, strtol(x), LONG_MAX)"',
+    'R"JS(it\'s "a" // long \\ /* )" )JS )js" long)JS"', 'R"(first line\nlong second line)"', 'R"(100 %, %d, %%ld)"',
 ])
-def test_llp64_rewrite_refuses_every_spelling_of_a_raw_string(recipe, source):
+def test_llp64_rewrite_leaves_raw_strings_alone_and_goes_on_behind_them(recipe, raw):
+    new, counts = recipe.llp64_transform.transform('long a; auto t = %s; long b = strtol("%%ld", 0, 0);' % raw)
+    assert new == 'long long a; auto t = %s; long long b = strtoll("%%lld", 0, 0);' % raw
+    assert counts == [2, 1, 0, 1]
+    assert recipe.llp64_transform.transform(new) == (new, [0, 0, 0, 0])
+
+
+@pytest.mark.parametrize("source, why", [
+    ('int a;\nauto t = R"(%ld long)";', "line 2"), ('auto t = R"x(%-5lu)x";', "%ld"), ('auto t = R"JS(no end)";', "without an end"),
+])
+def test_llp64_rewrite_refuses_a_raw_string_that_needs_a_person(recipe, source, why):
     with pytest.raises(ValueError) as caught:
         recipe.llp64_transform.transform(source)
-    assert "raw string" in str(caught.value)
+    assert "raw string" in str(caught.value) and why in str(caught.value)
 
 
 def test_llp64_rewrite_of_empty_and_very_large_sources(recipe):

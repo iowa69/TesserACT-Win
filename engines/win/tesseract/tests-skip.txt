@@ -4,7 +4,7 @@
 # Programs of the upstream C++ test suite (tests/test_*.cpp) that are NOT built for Windows.
 # One per line: the program name, then the reason. recipe.py (test_programs, build_tests) reads
 # this file, so the Windows CI skips exactly these and builds and runs every other one
-# (110 of 135 for TesserACT 1.9.1b1). All of them are built and run on Linux, on the same staged tree.
+# (118 of 143 for TesserACT 1.9.2). All of them are built and run on Linux, on the same staged tree.
 #
 # Found by cross-compiling every program with MinGW-w64 UCRT GCC 16: these seventeen do not compile,
 # because Windows has no fork() and no waitpid(). What they check (a bad TESSERACT_* value ends the

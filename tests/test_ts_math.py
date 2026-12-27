@@ -8,7 +8,7 @@ bit, so they are compared with the one of this computer here (the self-test comp
 programs with each other afterwards, line "math").
 
 The GNU C library itself changes: the same functions were in it from 2.39 to 2.42 (Ubuntu 24.04,
-the Linux of the build, has 2.39). For another version only the six that have been the same since
+the Linux of the build, has 2.39). For another version only the seven that have been the same since
 2.28 are required.
 """
 
@@ -33,8 +33,8 @@ import buildlib  # noqa: E402
 PORT = REPO / "engines" / "win" / "tesseract"
 CHECK = REPO / "tests" / "tools" / "check_ts_math.cpp"
 
-FUNCTIONS = ["exp", "exp2", "log", "log2", "log10", "log1p", "expm1", "erfc", "lgamma", "logf", "pow"]
-SAME_SINCE_2_28 = {"exp", "exp2", "log", "log2", "logf", "pow"}
+FUNCTIONS = ["exp", "exp2", "log", "log2", "log10", "log1p", "expm1", "erfc", "lgamma", "logf", "expf", "pow"]
+SAME_SINCE_2_28 = {"exp", "exp2", "log", "log2", "logf", "expf", "pow"}
 KNOWN = range(39, 43)                       # 2.39 to 2.42
 
 pytestmark = pytest.mark.skipif(

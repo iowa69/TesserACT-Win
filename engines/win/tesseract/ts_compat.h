@@ -14,7 +14,7 @@
 //
 // Rules for the Windows half:
 //   * Remap a name with a macro ONLY if the engine never uses that identifier for something of its
-//     own. Checked for 1.9.1b1: stat, environ, localtime_r, open_memstream, fclose, popen, pclose
+//     own. Checked for 1.9.2: stat, environ, localtime_r, open_memstream, fclose, popen, pclose
 //     (and freopen, which only the tests call).
 //     Never remap unlink (UnitigGraph::unlink), getline (std::getline), open, close, read, write.
 //   * Never include <windows.h> or <winsock2.h> from here: they define `near`, `far`, `min` and

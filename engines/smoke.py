@@ -36,7 +36,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
-#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.1b1, "PROFILE").
+#: The nine variables the Ubuntu ``tesseract`` command sets (tesseract 1.9.2, "PROFILE").
 PROFILE = {
     "TESSERACT_P2_LIBGUARD": "1", "TESSERACT_P2_CIRC": "verify", "TESSERACT_P2_SPIKEIN": "1",
     "TESSERACT_P2_ENDS": "1", "TESSERACT_P2_TIPS_LOWERCASE": "1", "TESSERACT_P2_SELF_QA": "1",

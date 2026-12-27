@@ -65,13 +65,14 @@ TEST_COMPAT_SOURCES = ("ts_compat_tests.cpp",)
 TESTS_SKIP = HERE / "tests-skip.txt"
 
 #: What the LLP64 rewrite is applied to.
-TRANSFORM_GLOBS = ("src/*.cpp", "src/*.h", "tests/*.cpp", "tests/*.h")
+TRANSFORM_GLOBS = ("src/*.cpp", "src/*.h", "src/*.inc", "tests/*.cpp", "tests/*.h")
 #: What the LLP64 rewrite must find in a pinned release: files changed, then rewrites by kind.
 #: A different count for a release listed here stops the build. A release that is not listed is
 #: transformed and its counts are reported, to be added here when that release is pinned.
 LLP64_EXPECTED = {
     "1.6.2": {"files": 38, "type": 280, "func": 38, "literal": 8, "format": 15},
     "1.9.1b1": {"files": 88, "type": 952, "func": 110, "literal": 34, "format": 34},
+    "1.9.2": {"files": 101, "type": 1050, "func": 120, "literal": 39, "format": 40},
 }
 
 #: C-library symbols a Linux build of the staged tree is known to import (see the file's header).
