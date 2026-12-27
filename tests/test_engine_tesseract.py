@@ -156,7 +156,7 @@ def test_staging_changes_only_engine_and_test_sources(recipe, tmp_path):
     counts = recipe.stage(UPSTREAM, staged, "linux")
     differing, only_one = changed_files(UPSTREAM, staged)
     assert only_one == [], "staging added or removed files"
-    assert all(f.startswith(("src/", "tests/")) and f.endswith((".cpp", ".h")) for f in differing), differing
+    assert all(f.startswith(("src/", "tests/", "tools/")) and f.endswith((".cpp", ".h")) for f in differing), differing
     assert "src/p2_provenance.cpp" in differing
     # two files have no `long`: the rules alone change them
     assert "src/second_layer_say.h" in differing and len(differing) == counts["llp64"]["files"] + 2
@@ -431,6 +431,7 @@ def test_build_for_linux_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
     # where tests/run_tests.sh looks for them
     assert (stage / "tesseract-asm").read_bytes() == (out / "tesseract-asm").read_bytes()
     assert (stage / "tesseract-model").read_text().startswith("program tesseract-model")
+    assert (stage / "late-steps").read_text().startswith("program late-steps")
     assert sorted(p.name for p in stage.iterdir() if p.name.endswith(".new")) == []
     assert facts["version"] == versions.TESSERACT_VERSION
     assert facts["git_commit"] == versions.TESSERACT_COMMIT[:12]
@@ -444,7 +445,8 @@ def test_build_for_linux_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
     compiles = [c for c in cmds if "-c" in c]
     compiled = {Path(c[c.index("-c") + 1]).name: c for c in compiles}
     sources = {p.name for p in (UPSTREAM / "src").glob("*.cpp")}
-    assert set(compiled) == sources | {"ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp"}
+    assert set(compiled) == sources | {"ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp",
+                                       "late_steps_main.cpp"}
     header = str(RECIPE_DIR / "ts_compat.h")
     for name, cmd in compiled.items():
         assert cmd[cmd.index("-include") + 1] == header, name
@@ -452,12 +454,12 @@ def test_build_for_linux_with_a_stand_in_compiler(recipe, tmp_path, fake_tools):
         assert not any(flag.startswith("-DTS_COMPAT_UTIL_TU") or "MINGW" in flag for flag in cmd), name
     assert '-DTS_GIT_COMMIT="%s"' % versions.TESSERACT_COMMIT[:12] in compiled["p2_provenance.cpp"]
     links = [c for c in cmds if "-c" not in c]
-    assert len(links) == 2
+    assert len(links) == 3
     for link in links:
         objects = [Path(a).name for a in link if a.endswith(".o")]
         assert "ts_compat.o" in objects and "ts_selftest.o" in objects and "dev_fork_batch.o" in objects
         assert "ts_compat_tests.o" not in objects, "the test shims are not part of a shipped program"
-        assert ("main.o" in objects) != ("model_main.o" in objects)
+        assert sum(name in objects for name in ("main.o", "model_main.o", "late_steps_main.o")) == 1
         assert "ts_math.o" in objects, "the self-test compares it with the C library"
         assert "-lz" in link and "-static" not in link and not [a for a in link if "--wrap" in a]
 
@@ -468,6 +470,7 @@ def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools
     facts = recipe.build(tc, UPSTREAM, stage, out, 4)
     assert sorted(p.name for p in out.iterdir()) == ["tesseract-asm.exe"]
     assert (stage / "tesseract-asm.exe").is_file() and (stage / "tesseract-model.exe").is_file()
+    assert (stage / "late-steps.exe").is_file()
     assert facts["stack_reserve"] == 16 * 1024 * 1024 and facts["has_resources"] is True
 
     cmds = commands(tmp_path / "logs" / "build-windows.log")
@@ -475,7 +478,8 @@ def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools
     sources = {p.name for p in (UPSTREAM / "src").glob("*.cpp")}
     # the fork batch of upstream is replaced by the stand-in of the port, and only for Windows
     assert set(compiled) == (sources - {"dev_fork_batch.cpp"}) | {
-        "ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp", "dev_fork_batch_win.cpp"}
+        "ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp", "ts_compat_tests.cpp", "dev_fork_batch_win.cpp",
+        "late_steps_main.cpp"}
     for name, cmd in compiled.items():
         for flag in ("-D__USE_MINGW_ANSI_STDIO=1", "-D_FILE_OFFSET_BITS=64", "-I" + str(RECIPE_DIR / "include")):
             assert flag in cmd, (name, flag)
@@ -484,7 +488,7 @@ def test_build_for_windows_with_a_stand_in_compiler(recipe, tmp_path, fake_tools
         # only util.cpp has its three memory functions renamed out of the way
         assert ("-DTS_COMPAT_UTIL_TU" in cmd) == (name == "util.cpp"), name
     links = [c for c in cmds if "-c" not in c and "coff" not in c and c[1] not in ("-p", "-h")]
-    assert len(links) == 2
+    assert len(links) == 3
     for link in links:
         objects = [Path(a).name for a in link if a.endswith(".o")]
         assert "dev_fork_batch_win.o" in objects and "dev_fork_batch.o" not in objects
@@ -507,6 +511,7 @@ BUILD_FAILURES = [
     ("linux", {"FAKE_FAIL_COMPILE": "ts_selftest.cpp"}, "ts_selftest.cpp"),
     ("linux", {"FAKE_FAIL_LINK": "tesseract-asm"}, "tesseract-asm"),
     ("linux", {"FAKE_FAIL_LINK": "tesseract-model"}, "tesseract-model"),
+    ("linux", {"FAKE_FAIL_LINK": "late-steps"}, "late-steps"),
     ("linux", {"FAKE_WARN_COMPILE": "ts_compat.cpp"}, "compiles with warnings"),
     ("windows", {"FAKE_FAIL_COMPILE": "dev_fork_batch_win.cpp"}, "dev_fork_batch_win.cpp"),
     ("windows", {"FAKE_STACK": "0000000000200000"}, "16 MiB"),
@@ -535,7 +540,7 @@ def test_a_build_that_fails_leaves_the_earlier_program_in_place(recipe, tmp_path
     assert sorted(p.name for p in out.iterdir()) == [earlier.name]
     assert earlier.read_text(encoding="utf-8") == "the program of the build before"
     assert not (stage / earlier.name).exists(), "tests/run_tests.sh must not find the program of a failed build"
-    assert not (stage / ("tesseract-model" + tc.exe)).exists()
+    assert not (stage / ("tesseract-model" + tc.exe)).exists() and not (stage / ("late-steps" + tc.exe)).exists()
 
 
 def test_a_warning_in_upstream_code_is_counted_not_fatal(recipe, tmp_path, fake_tools, monkeypatch):

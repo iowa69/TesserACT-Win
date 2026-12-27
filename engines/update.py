@@ -70,7 +70,8 @@ IGNORED = (".git", "__pycache__", "*.o", "*.pyc")
 #: the same names are upstream's own files (a folder tests/.../build, say) and are kept.
 IGNORED_TOP_FOLDERS = ("build",)
 IGNORED_TOP_FILES = ("tesseract-asm", "tesseract-model", "scepter",
-                     "tesseract-asm.exe", "tesseract-model.exe", "scepter.exe")
+                     "tesseract-asm.exe", "tesseract-model.exe", "scepter.exe",
+                     "late-steps", "second-layer", "late-steps.exe", "second-layer.exe")
 #: In build/update/<engine>/: the tree that was replaced, and what it was replaced by.
 BEFORE = "upstream-before"
 MEMO = "replaced.json"

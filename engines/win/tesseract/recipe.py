@@ -17,8 +17,8 @@ The same transformed tree is built for both targets with ``buildlib.common_cxxfl
 staged tree that still equals the reference binary proves the port changed nothing there.
 
 Used by ``engines/build.py`` (``stage``, ``build``). The upstream suites are served by
-``build`` (it leaves ``tesseract-asm`` and ``tesseract-model`` in the staged tree, where
-``tests/run_tests.sh`` looks for them) and by ``build_tests`` / ``run_tests`` for the C++ test
+``build`` (it leaves ``tesseract-asm``, ``tesseract-model`` and ``late-steps`` in the staged tree,
+where ``tests/run_tests.sh`` and ``tests/check_flags.sh`` look for them) and by ``build_tests`` / ``run_tests`` for the C++ test
 programs, also from the command line:
 
     python3 engines/win/tesseract/recipe.py unit-tests --target linux --jobs 4 --run
@@ -53,6 +53,9 @@ NAME = "tesseract"
 BINARY = "tesseract-asm"
 #: The model builder. Not shipped; ``tests/run_tests.sh`` needs it beside the engine.
 MODEL_BINARY = "tesseract-model"
+#: The late steps on a finished run (1.9.2 and later). Not shipped; ``tests/check_flags.sh`` needs it beside the engine.
+LATE_BINARY = "late-steps"
+LATE_SOURCE = "late_steps_main.cpp"
 
 #: Sources of the compatibility layer linked into every program, on both targets.
 COMPAT_SOURCES = ("ts_compat.cpp", "ts_math.cpp", "ts_selftest.cpp")
@@ -65,14 +68,14 @@ TEST_COMPAT_SOURCES = ("ts_compat_tests.cpp",)
 TESTS_SKIP = HERE / "tests-skip.txt"
 
 #: What the LLP64 rewrite is applied to.
-TRANSFORM_GLOBS = ("src/*.cpp", "src/*.h", "src/*.inc", "tests/*.cpp", "tests/*.h")
+TRANSFORM_GLOBS = ("src/*.cpp", "src/*.h", "src/*.inc", "tests/*.cpp", "tests/*.h", "tools/*.cpp")
 #: What the LLP64 rewrite must find in a pinned release: files changed, then rewrites by kind.
 #: A different count for a release listed here stops the build. A release that is not listed is
 #: transformed and its counts are reported, to be added here when that release is pinned.
 LLP64_EXPECTED = {
     "1.6.2": {"files": 38, "type": 280, "func": 38, "literal": 8, "format": 15},
     "1.9.1b1": {"files": 88, "type": 952, "func": 110, "literal": 34, "format": 34},
-    "1.9.2": {"files": 101, "type": 1050, "func": 120, "literal": 39, "format": 40},
+    "1.9.2": {"files": 102, "type": 1050, "func": 140, "literal": 40, "format": 40},
 }
 
 #: C-library symbols a Linux build of the staged tree is known to import (see the file's header).
@@ -388,7 +391,11 @@ def _compile_all(tc: buildlib.Toolchain, stage: Path, version: str, jobs: int, l
     compat = [by_name[Path(name).stem] for name in COMPAT_SOURCES]
     if tc.target == "windows":
         compat.append(by_name[Path(FORK_BATCH_WINDOWS).stem])
+    late = [stage / "tools" / LATE_SOURCE]
+    late = buildlib.compile_objects(tc, late, objdir / "tools", flags + ["-I" + str(src)], jobs=jobs,
+                                    log=log) if late[0].is_file() else []
     return {
+        "late_main": list(late),
         "library": [o for o in engine if o.stem not in ("main", "model_main")],
         "main": [o for o in engine if o.stem == "main"],
         "model_main": [o for o in engine if o.stem == "model_main"],
@@ -484,8 +491,8 @@ def _install(built: Path, destination: Path) -> None:
 def build(tc: buildlib.Toolchain, upstream: Path, stage: Path, out_dir: Path, jobs: int) -> dict:
     """Stage, compile and link ``out_dir/tesseract-asm`` (``.exe`` for Windows).
 
-    Also leaves ``tesseract-asm`` and ``tesseract-model`` in the staged tree, where the upstream
-    end-to-end suite (``tests/run_tests.sh``) expects them. Returns facts for BUILD_INFO.json.
+    Also leaves ``tesseract-asm``, ``tesseract-model`` and ``late-steps`` in the staged tree, where the
+    upstream suites (``tests/run_tests.sh``, ``tests/check_flags.sh``) expect them. Returns facts for BUILD_INFO.json.
     """
     upstream, stage, out_dir = Path(upstream), Path(stage), Path(out_dir)
     log = LOG_DIR / ("build-%s.log" % tc.target)
@@ -533,13 +540,21 @@ def build(tc: buildlib.Toolchain, upstream: Path, stage: Path, out_dir: Path, jo
     model = bindir / (MODEL_BINARY + tc.exe)
     buildlib.link(tc, objects["model_main"] + objects["library"] + objects["compat"] + model_resource,
                   model, ldflags, libs, log=log)
+    helpers = [model]
+    if objects["late_main"]:                    # the same for the late steps on a finished run
+        late_resource = _resource_object(tc, stage, LATE_BINARY, "TesserACT late steps", version, log)
+        late = bindir / (LATE_BINARY + tc.exe)
+        buildlib.link(tc, objects["late_main"] + objects["library"] + objects["compat"] + late_resource,
+                      late, ldflags, libs, log=log)
+        helpers.append(late)
 
     warnings = _warnings(log)
     facts["warnings"] = {"own": len(warnings["own"]), "upstream": len(warnings["upstream"])}
     if warnings["own"]:
         raise buildlib.BuildError("the compatibility layer compiles with warnings:\n" + "\n".join(warnings["own"][:20]))
 
-    _install(model, stage / model.name)
+    for helper in helpers:
+        _install(helper, stage / helper.name)
     _install(program, stage / program.name)
     _install(program, out_dir / program.name)
     return facts
